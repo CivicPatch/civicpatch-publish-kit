@@ -1,0 +1,14 @@
+# Sub-project tasks run from here as //sdks/python:<task>. Add each new SDK or demo with its own
+# mise.toml to config_roots.
+monorepo_root = true
+
+[monorepo]
+config_roots = ["sdks/python", "demo/simulator"]
+
+[tasks.demo]
+depends = ["//demo/simulator:serve", "//demo/simulator:serve-site"]
+description = "Rebuild demo/site and serve it on :8767, with the simulator on :8766; on the Tailscale address, else localhost; DEMO_HOST=<ip> to choose"
+
+[tasks.check]
+depends = ["//sdks/python:check", "//demo/simulator:check"]
+description = "Every check CI runs"

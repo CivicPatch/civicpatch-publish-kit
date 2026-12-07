@@ -1,0 +1,32 @@
+[project]
+name = "civicpatch-publisher-simulator"
+version = "0.0.0"
+description = "A model of the roster-update rules, its working document, and a local fake of the updates endpoint."
+requires-python = ">=3.12"
+dependencies = [
+    "markdown>=3.7",
+    # civicpatch's own name resolver: the simulation matches people the way civicpatch does.
+    "shared",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+shared = { git = "https://github.com/CivicPatch/civicpatch-tools", subdirectory = "shared", branch = "main" }
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+python_files = ["test_*.py"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120

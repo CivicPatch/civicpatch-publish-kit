@@ -1,0 +1,414 @@
+/* ── Cascade layers ── */
+/* Declared here because tokens.css loads first. A later layer wins regardless of
+   specificity. Third-party CSS is unlayered and so outranks all of these unless it
+   is pulled into `vendor` by an @import, the way maplibre-vendor.css does.
+   `vendor` sits above `base` on purpose: a third-party widget must beat our generic
+   element rules (a `summary::after` chevron would otherwise land inside its button),
+   but lose to the component stylesheet that deliberately restyles it. */
+@layer base, vendor, layout, components, utilities;
+
+/* Design tokens — every custom property the app defines, and nothing else.
+   Rules live in styles.css and in the component stylesheets; this file only
+   declares values, so "where does this colour come from" has one answer.
+
+   Loaded before styles.css (see layouts/base.html).
+
+   Three tiers:
+     primitives  raw values with no meaning of their own
+     semantic    the roles components speak in
+     component   per-component knobs, defined on the component's own root
+   Component CSS should reference the semantic tier only — never a primitive,
+   never another component's knob. That rule is what keeps a variable system
+   from turning into several hundred loosely-related names. */
+
+/* ── Control icons ───────────────────────────────────────────────────────────
+   Inline SVGs used as `background-image` by the form controls in elements.css.
+   Only the three we actually render are here — a select chevron (35 files), a
+   checkbox tick (5), and the date-field glyph (1). The framework these came from
+   also shipped close/loading/minus/search/time/valid/invalid, none of which
+   appear anywhere in this app.
+
+   The stroke colour is baked into the SVG markup, so these do NOT follow the
+   theme. That is inherited behaviour, kept as-is so the move stays a move;
+   making them theme-aware means re-encoding each SVG and is its own change. */
+
+:root {
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='rgb(136, 145, 164)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  --icon-date: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='rgb(136, 145, 164)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'%3E%3C/rect%3E%3Cline x1='16' y1='2' x2='16' y2='6'%3E%3C/line%3E%3Cline x1='8' y1='2' x2='8' y2='6'%3E%3C/line%3E%3Cline x1='3' y1='10' x2='21' y2='10'%3E%3C/line%3E%3C/svg%3E");
+}
+
+/* ── Source-url accent ramp ──────────────────────────────────────────────── */
+/* Ten slots, assigned by position (or by url hash as a fallback) in
+   utils/source-color-utils.js. The slot→hue mapping is stated once, here: a
+   given source keeps its number across components, so the order must not
+   change even if the hues themselves are re-picked. */
+
+:root {
+  --color-1: var(--tone-blue);
+  --color-2: var(--tone-mauve);
+  --color-3: var(--tone-yellow);
+  --color-4: var(--tone-pink);
+  --color-5: var(--tone-sky);
+  --color-6: var(--tone-teal);
+  --color-7: var(--tone-lavender);
+  --color-8: var(--tone-green);
+  --color-9: var(--tone-red);
+  --color-10: var(--tone-sapphire);
+
+  /* Shared max content width for the navbar + page containers, so the nav rail
+     and page content align on the same gutters. */
+  --page-width: 1560px;
+  /* The space between the window's edge and the navbar and page frame, until --page-width caps them. */
+  --page-gutter: clamp(1.25rem, 3vw, 2.5rem);
+
+  --modal-width: min(calc(100vw - 2rem), 32rem);
+  --modal-width-wide: min(calc(100vw - 2rem), 70rem);
+  --modal-max-height: calc(100dvh - 4rem);
+}
+
+:root,
+:host {
+  --font-sans: "Public Sans", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sans);
+  --control-pad-y: 0.5rem;
+  --control-pad-x: 0.5rem;
+  --radius: 0;
+  --radius-sm: 0;
+
+  /* Panes: no outer box and no title fill; a plain heading on a hairline, panes separated by a gap. */
+  --header-bg: transparent;
+  --header-ink: var(--text);
+  --pane-line: var(--border-subtle);
+  --pane-gap: 0.5rem;
+  --pane-radius: var(--radius);
+  --pane-shadow: none;
+  --pane-border: none;
+  --pane-texture: none;
+  --bar-bg: transparent;
+  /* Badge text, on a 12% tint of the same colour. Light palettes darken these (see below). */
+  --badge-added: var(--diff-added);
+  --badge-cleared: var(--diff-removed);
+  --badge-changed: var(--warning);
+  --tile-changed: var(--warning);
+  --tile-added: var(--diff-added);
+  --tile-cleared: var(--diff-removed);
+  --tile-issue: var(--info);
+  --bar-font: var(--font-sans);
+  --page-wash: transparent;
+  --row-photo: 40px;
+  /* A person row open for editing and its editor, as one block. */
+  --editing-tint: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  /* A changed row, or one that waits on someone, as the demo's `--tint-diff`. */
+  --diff-tint: color-mix(in srgb, var(--status-stale-fill) 14%, var(--bg));
+  /* A new row, or the viewer's own, as the demo's `--tint-self`. */
+  --self-tint: color-mix(in srgb, var(--status-fresh-fill) 12%, var(--bg));
+  /* A dropped or dismissed row, as the demo's `--tint-disp`. */
+  --disp-tint: color-mix(in srgb, var(--diff-removed) 8%, var(--bg));
+
+  --src-l: 0.7;
+  --src-c: 0.12;
+  --side-matched: #1e66f5;
+  --side-uploaded: #c86f00;
+  --side-civicpatch: #8839ef;
+  --border-width: 0.03rem;
+  --line-height: 1.65;
+  --focus-ring-width: 0.2rem;
+
+  /* Values inherited from the CSS framework's :root — still referenced, so they
+     have to live somewhere. */
+  --space: 1rem;
+  --space-prose: 1rem;
+  --transition: 0.2s ease-in-out;
+  --font-weight: 400;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,
+    Consolas, "Liberation Mono", monospace, var(--font-emoji);
+  --underline-offset: 0.1rem;
+
+  /* Accordion summary colours. Identical in both themes because each resolves
+     through another token that is itself theme-aware. */
+  --nav-element-pad-y: 1rem;
+  --nav-element-pad-x: 0.5rem;
+  --nav-link-pad-y: 0.5rem;
+  --nav-link-pad-x: 0.5rem;
+
+  /* Same in both themes, so they live here rather than being stated twice. */
+  --disabled-opacity: 0.5;
+
+  --success-tint: color-mix(in srgb, var(--success) 15%, transparent);
+  --warning-tint: color-mix(in srgb, var(--warning) 15%, transparent);
+  --error-tint: color-mix(in srgb, var(--error) 15%, transparent);
+  --info-tint: color-mix(in srgb, var(--info) 15%, transparent);
+  --text-muted-tint: color-mix(in srgb, var(--text-muted) 15%, transparent);
+
+  /* The ink at low strength, not a mid-grey, so a rule sits under the text rather than beside it. */
+  --border-subtle: color-mix(in srgb, var(--text-default) 9%, var(--bg));
+  /* A sidebar's panel: a faint ink tint, softly rounded as a surface, though controls keep --radius 0. */
+  --rail-tint: color-mix(in srgb, var(--text-default) 3.5%, var(--bg));
+  --rail-radius: 6px;
+  /* Between a sidebar's section panels: the page shows through, so sections read apart. */
+  --rail-section-gap: 0.75rem;
+  /* Between a page's columns (rail, body, side column): tighter as the window narrows. */
+  --column-gap: clamp(0.75rem, 1.5vw, 1.25rem);
+
+  --focus-ring: var(--accent);
+  --focus-ring-soft: var(--info);
+  --focus-tint: color-mix(in srgb, var(--focus-ring-soft) 15%, transparent);
+
+  --level-global: var(--level-note);
+  --level-state: var(--success);
+  --level-locality: var(--warning);
+
+  /* ── Type scale ──────────────────────────────────────────────────────── */
+  /* Monospace: tables, badges, metadata, IDs, pagination, counters        */
+  /* Sans-serif: all other UI text                                         */
+  --font-size-xs: 0.7rem; /* tiny labels, diff metadata, table headers */
+  --font-size-sm: 0.75rem; /* small metadata, badges, btn-sm */
+  --font-size-md: 0.875rem; /* body text, card content, items */
+  --font-size-base: 1rem; /* default paragraph, modal headers */
+  --font-size-lg: 1.25rem; /* display values, goal numbers */
+  --font-size-title: 1.4rem; /* a page's own title */
+  --font-size-xl: 1.65rem;
+  --font-size-2xl: 2rem;
+  --font-size-3xl: 2.45rem;
+}
+
+/* ── Palettes ─────────────────────────────────────────────────────────────
+   `<html data-theme>` is "light" or "dark", set from the saved choice, else the system setting,
+   before first paint (layouts/base.html). One Light is the light palette, Nord Dark the dark one. */
+
+[data-theme="dark"] {
+  /* Row tints mix about twice as strong as light's: on a dark ground the light mix reads as one grey. */
+  --diff-tint: color-mix(in srgb, var(--status-stale-fill) 22%, var(--bg));
+  --self-tint: color-mix(in srgb, var(--status-fresh-fill) 22%, var(--bg));
+  --disp-tint: color-mix(in srgb, var(--diff-removed) 18%, var(--bg));
+  --src-l: 0.8;
+  --src-c: 0.1;
+  --side-matched: #4a8ae0;
+  --side-uploaded: #c27a20;
+  --side-civicpatch: #9b6ff0;
+}
+
+[data-theme="light"] {
+  --badge-added: #2f6a2e;
+  --badge-cleared: #b52a1a;
+  --badge-changed: #7a5200;
+
+
+  /* Without this, native form controls (checkbox/radio) paint with the OS's light theme
+     regardless of the page's own palette — harmless here since this is a light palette,
+     but declared for symmetry with the dark palettes below, where it is not harmless. */
+  color-scheme: light;
+  /* ── Editorial palette tokens (one light) ──────────────────────────────
+     Replaces civic — see plans/archive/2026-09-10-plan-civic-solaris-dark-themes.md for that
+     lineage. One Light's own editor colors, each nudged for contrast where the raw
+     syntax-highlighting value didn't clear 4.5:1 against this app's --bg (which One Light,
+     tuned for a code editor, was never designed against). */
+  --bg: #fafafa;
+  --surface: #f0f0f0;
+  --surface-2: #e9e9e9;
+  --surface-stripe: #f2f2f2;
+  --text-default: #383a42;
+  --text-secondary: #616269;
+  --text-muted: #5f6068;
+  --border: #888991;
+  --border-strong: #383a42;
+  --accent: #a8442d;
+  --link: #1d4ed8;
+  /* Solid-fill backgrounds (buttons, calendar segments) — kept distinct from --accent since
+     some themes need a dimmer fill than their link-text accent; this theme's fill matches
+     --accent exactly. */
+  --accent-fill: var(--accent);
+  --level-note: #a626a4;
+  --accent-border: #86351f;
+  --accent-text: #ffffff; /* text on top of accent bg */
+
+  /* ── Tones ─────────────────────────────────────────────────────────────
+     Primitives, as `R, G, B` triples so callers can add an alpha:
+     `rgb(var(--tone-red))` / `rgba(var(--tone-red), 0.1)`. Values inherited
+     from the palette these replaced; they are due to be re-picked against
+     contrast requirements, which is why nothing here claims a role. Shared
+     as-is across every light palette below — not themed, see above. */
+  --tone-bg: 239, 241, 245;
+  --tone-bg-deep: 220, 224, 232;
+  --tone-ink: 76, 79, 105;
+  --tone-line: 204, 208, 218;
+  --tone-line-mid: 188, 192, 204;
+  --tone-line-strong: 172, 176, 190;
+  --tone-blue: 30, 102, 245;
+  --tone-red: 210, 15, 57;
+  --tone-green: 64, 160, 43;
+  --tone-yellow: 223, 142, 29;
+  --tone-pink: 234, 118, 203;
+  --tone-mauve: 136, 57, 239;
+  --tone-sky: 4, 165, 229;
+  --tone-teal: 23, 146, 153;
+  --tone-sapphire: 32, 159, 181;
+  --tone-lavender: 114, 135, 253;
+
+  /* Base-layer roles — light.
+     Everything derivable from the tokens above (aliases, and tints via color-mix) lives once
+     in the shared "Derived tokens" block after the last palette below, not repeated per
+     theme — see that block's header comment for why. What's left here is only what
+     genuinely varies by theme: primitives, and the handful of roles whose light/dark
+     relationship isn't the same formula both ways (call those out inline, don't just add
+     them quietly). */
+  --selection-bg: color-mix(in srgb, var(--accent) 25%, transparent);
+
+  --muted-action-bg: #bfbfc2;
+  --muted-action-text: #383a42;
+
+  --field-border: var(--border);
+
+  --info: #0179ad;
+  --warning: #986801;
+  --success: #3f7f3e;
+  --error: #da3020;
+  /* Softer shades for filled areas (bars, the map); text keeps the stronger ones above. */
+  --status-fresh-fill: #5a9e6f;
+  --status-stale-fill: #dcae45;
+  --status-untracked-fill: #d9776a;
+  /* Badges: cleaner hues than the fills above, which go muddy as a small block. Ink on fill clears 4.5:1. */
+  --badge-warning-fill: #ffedb8;
+  --badge-warning-ink: #955104;
+  --badge-error-fill: #ffdedb;
+  --badge-error-ink: #bb201b;
+  --badge-success-fill: #d0f1db;
+  --badge-success-ink: #156537;
+  --badge-info-fill: #d3ebfd;
+  --badge-info-ink: #11579c;
+
+  /* Inherited framework tokens — theme-dependent half. */
+  --placeholder: #888991;
+  --option-selected-bg: #d5e0f8;
+  --muted-action: #71727a;
+  --muted-action-hover: #686a72;
+  --muted-action-underline: color-mix(in srgb, var(--muted-action) 50%, transparent);
+  --card-border: var(--surface);
+}
+
+[data-theme="dark"] {
+  --tone-blue: 136, 192, 208;
+
+
+  /* This was never set anywhere, on any dark palette. Every native form control
+     (checkbox, radio) was rendering with the OS's light widget theme regardless of the
+     page's own dark palette — a bright white box with no relation to --surface/--border,
+     which is what actually read as "checkboxes have poor contrast / look misaligned":
+     nothing about their box model was wrong, they just didn't belong to this theme at all. */
+  color-scheme: dark;
+  /* ── Editorial palette tokens (nord dark) ───────────────────────────────
+     Nord's own editor colors, same contrast-nudging approach as the light palettes above.
+     The default dark palette — see navbar.js's DEFAULT_PALETTE. */
+  --bg: #242933;
+  --surface: #2e3440;
+  --surface-2: #39414f;
+  --surface-stripe: #2a2f3a;
+  --text-default: #d8dee9;
+  --text-secondary: #aeb3bd;
+  --text-muted: #aab2c4;
+  --border: #6f7d98;
+  --border-strong: #d8dee9;
+  --accent: #f0a48c;
+  --link: #88b4f0;
+  --accent-fill: var(--accent);
+  --level-note: #c29dbb;
+  --accent-border: #d9826a;
+  /* Reuses --bg: --accent-fill is bright enough that dark text clears 4.5:1 (7.22:1). */
+  --accent-text: #242933;
+
+  /* ── Tones — see one-light for the format note; shared as-is ──────────── */
+  --tone-bg: 38, 30, 25;
+  --tone-bg-deep: 27, 21, 18;
+  --tone-ink: 232, 220, 204;
+  --tone-line: 63, 49, 40;
+  --tone-line-mid: 77, 60, 48;
+  --tone-line-strong: 122, 98, 82;
+  --tone-blue: 38, 139, 210;
+  --tone-red: 220, 50, 47;
+  --tone-green: 133, 153, 0;
+  --tone-yellow: 181, 137, 0;
+  --tone-pink: 211, 54, 130;
+  --tone-mauve: 108, 113, 196;
+  --tone-sky: 42, 161, 152;
+  --tone-teal: 88, 181, 172;
+  --tone-sapphire: 70, 160, 220;
+  --tone-lavender: 150, 155, 215;
+
+  --selection-bg: color-mix(in srgb, var(--accent-fill) 25%, transparent);
+
+  --muted-action-bg: #535d6e;
+  /* --muted-action-bg is dark enough to need light text, unlike --accent-text above —
+     reuses --text-default rather than a new value. 4.92:1. */
+  --muted-action-text: var(--text-default);
+
+  --field-border: var(--text-muted);
+
+  --info: #81a1c1;
+  --warning: #ebcb8b;
+  --success: #a3be8c;
+  --error: #d88f97;
+  /* Softer shades for filled areas (bars, the map); text keeps the stronger ones above. */
+  --status-fresh-fill: #8cc49b;
+  --status-stale-fill: #e9c46f;
+  --status-untracked-fill: #e3908a;
+  /* Badges, dark: deep fill, bright ink of the same hue. Ink on fill clears 4.5:1. */
+  --badge-warning-fill: #5f461c;
+  --badge-warning-ink: #fcd783;
+  --badge-error-fill: #672722;
+  --badge-error-ink: #fdaba5;
+  --badge-success-fill: #224f31;
+  --badge-success-ink: #95e4af;
+  --badge-info-fill: #1d4663;
+  --badge-info-ink: #9ed4fa;
+
+  --placeholder: #8a95ab;
+  --option-selected-bg: #36444f;
+  --muted-action: var(--text-muted);
+  --muted-action-hover: #95a0b4;
+  --muted-action-underline: color-mix(in srgb, var(--muted-action) 50%, transparent);
+  --card-border: var(--border);
+}
+
+/* ── Derived tokens ──────────────────────────────────────────────────────────
+   Same formula in every theme, so a new theme only has to set the primitives above it —
+   not restate these too. Two shapes:
+     alias    one token is always exactly another (--text is always --text-default, etc.)
+     tint     an alpha-blended variant of another token, expressed as color-mix() instead of
+              a hand-picked rgba() triple that has to be kept in sync by hand if the base
+              color ever changes.
+   Verified byte-identical against the civic/ember-dark values this architecture replaced
+   (computed getComputedStyle() dump, before and after, diffed to zero) when it was
+   introduced. If a new theme's derived value needs to differ from what these formulas
+   produce, that's a sign the token belongs back in that theme's own primitives block as
+   an explicit override — not a reason to change the shared formula for everyone. */
+:root {
+  --text: var(--text-default);
+  --action: var(--text-default);
+  --action-hover: var(--text-secondary);
+  --action-text: var(--bg);
+  --action-focus: color-mix(in srgb, var(--action) 25%, transparent);
+  --contrast: var(--text-default);
+  --contrast-hover: var(--text-secondary);
+  --contrast-underline: color-mix(in srgb, var(--contrast) 50%, transparent);
+  --mark-text: var(--text-default);
+  --mark-bg: color-mix(in srgb, var(--warning) 28%, transparent);
+  --diff-added: var(--success);
+  --diff-added-bg: color-mix(in srgb, var(--diff-added) 12%, transparent);
+  --diff-removed: var(--error);
+  --diff-removed-bg: color-mix(in srgb, var(--diff-removed) 12%, transparent);
+  --info-bg: color-mix(in srgb, var(--info) 12%, transparent);
+  --surface-hover: color-mix(in srgb, var(--text-default) 5%, transparent);
+  /* A clickable row's hover; --accent, since --action is near-black in light and would tint it grey. */
+  --hover-tint: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  /* untracked (never attempted) is the concerning one; gap (attempted, found nothing)
+     just reads as neutral "no data yet" — swapped from the original fresh/stale/error/
+     muted mapping, which had that backwards. */
+  --status-fresh: var(--success);
+  --status-stale: var(--warning);
+  --status-gap: var(--text-muted);
+  --status-untracked: var(--error);
+  --status-needs-review: var(--info);
+  --status-selected: var(--accent);
+}

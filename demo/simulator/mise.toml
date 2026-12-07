@@ -1,0 +1,27 @@
+[tools]
+uv = "0.11"
+
+[tasks.serve]
+run = "uv run python server.py 8766 ${DEMO_HOST:-$(tailscale ip -4 2>/dev/null || echo 127.0.0.1)}"
+description = "Serve the working document and a fake /api/v1/updates on :8766; on the Tailscale address, else localhost; DEMO_HOST=<ip> to choose"
+
+[tasks.serve-site]
+depends = ["build"]
+run = "uv run python -m http.server 8767 --bind ${DEMO_HOST:-$(tailscale ip -4 2>/dev/null || echo 127.0.0.1)} --directory ../site"
+description = "Rebuild demo/site, then serve it as Pages would, on :8767"
+
+[tasks.report]
+run = "uv run python report.py"
+description = "Print each scenario and whether the rules do what a person wants"
+
+[tasks.build]
+run = "uv run python build.py ../site"
+description = "Write the working document, with civicpatch.org's CSS and fonts, into demo/site"
+
+[tasks.test]
+run = "uv run pytest -q"
+description = "Run the simulator's property tests"
+
+[tasks.check]
+depends = ["test"]
+description = "Test the simulator"

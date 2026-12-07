@@ -1,0 +1,368 @@
+{
+  "$defs": {
+    "Agent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "type": {
+          "default": "bot",
+          "enum": [
+            "human",
+            "bot"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "Agent",
+      "type": "object"
+    },
+    "OrganizationRoster": {
+      "additionalProperties": true,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/RosterData"
+        },
+        "dataschema": {
+          "const": "https://civicpatch.org/schemas/updates/v1.json",
+          "default": "https://civicpatch.org/schemas/updates/v1.json",
+          "title": "Dataschema",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "specversion": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Specversion",
+          "type": "string"
+        },
+        "subject": {
+          "pattern": "^ocd-jurisdiction/",
+          "title": "Subject",
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "title": "Time",
+          "type": "string"
+        },
+        "type": {
+          "const": "org.civicpatch.organization_roster",
+          "default": "org.civicpatch.organization_roster",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "subject",
+        "time",
+        "data"
+      ],
+      "title": "OrganizationRoster",
+      "type": "object"
+    },
+    "PeopleChanges": {
+      "additionalProperties": true,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/PeopleChangesData"
+        },
+        "dataschema": {
+          "const": "https://civicpatch.org/schemas/updates/v1.json",
+          "default": "https://civicpatch.org/schemas/updates/v1.json",
+          "title": "Dataschema",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "specversion": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Specversion",
+          "type": "string"
+        },
+        "subject": {
+          "pattern": "^ocd-jurisdiction/",
+          "title": "Subject",
+          "type": "string"
+        },
+        "time": {
+          "format": "date-time",
+          "title": "Time",
+          "type": "string"
+        },
+        "type": {
+          "const": "org.civicpatch.people_changes",
+          "default": "org.civicpatch.people_changes",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "subject",
+        "time",
+        "data"
+      ],
+      "title": "PeopleChanges",
+      "type": "object"
+    },
+    "PeopleChangesData": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Agent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/Record"
+          },
+          "minItems": 1,
+          "title": "Records",
+          "type": "array"
+        }
+      },
+      "required": [
+        "records"
+      ],
+      "title": "PeopleChangesData",
+      "type": "object"
+    },
+    "Record": {
+      "additionalProperties": true,
+      "properties": {
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "end_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Date"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "organization_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organization Label"
+        },
+        "other_names": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Other Names",
+          "type": "array"
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phone"
+        },
+        "source_url": {
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "start_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Date"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "source_url"
+      ],
+      "title": "Record",
+      "type": "object"
+    },
+    "RosterData": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Agent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "organization_label": {
+          "minLength": 1,
+          "title": "Organization Label",
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/Record"
+          },
+          "title": "Records",
+          "type": "array"
+        }
+      },
+      "required": [
+        "organization_label",
+        "records"
+      ],
+      "title": "RosterData",
+      "type": "object"
+    }
+  },
+  "$id": "https://civicpatch.org/schemas/updates/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "org.civicpatch.organization_roster": "#/$defs/OrganizationRoster",
+      "org.civicpatch.people_changes": "#/$defs/PeopleChanges"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/OrganizationRoster"
+    },
+    {
+      "$ref": "#/$defs/PeopleChanges"
+    }
+  ],
+  "title": "civicpatch update"
+}

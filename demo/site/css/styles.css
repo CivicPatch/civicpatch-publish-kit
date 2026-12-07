@@ -1,0 +1,250 @@
+@layer base {
+/* ── Global ─────────────────────────────────────────────────────────────── */
+/* Tokens live in tokens.css; this file is rules. */
+
+/* ── Editorial typography ────────────────────────────────────────────── */
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+h1 {
+  font-weight: 600;
+}
+h2 {
+  font-weight: 600;
+}
+h3 {
+  font-weight: 600;
+}
+
+/* Section label: display face + 2px rule + monospace count */
+.civ-section-label {
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-default);
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--border-strong);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.75rem;
+}
+
+.civ-section-label__count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: 0;
+}
+
+/* Outlined in the error colour, as the demo's `.btn-danger`: the fill would put light text on the
+   error colour, which fails contrast in some palettes. */
+button.destructive,
+[type="button"].destructive {
+  --control-bg: var(--surface);
+  --control-border: var(--error);
+  --control-text: var(--badge-cleared);
+}
+
+button.destructive:hover,
+button.destructive:active,
+[type="button"].destructive:hover,
+[type="button"].destructive:active {
+  --control-bg: color-mix(in srgb, var(--error) 12%, var(--surface));
+  --control-border: var(--error);
+  --control-text: var(--badge-cleared);
+}
+
+/* ── Tables ── */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  table-layout: fixed;
+}
+
+thead th {
+  text-align: left;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0.3rem 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+tbody td {
+  padding: 0.28rem 0.5rem;
+  vertical-align: middle;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody td:first-child {
+  color: var(--text);
+  padding-left: 0.85rem;
+}
+
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+ins {
+  text-decoration: none;
+  color: var(--text);
+}
+
+del {
+  text-decoration: line-through;
+  color: var(--text);
+  text-decoration-color: var(--diff-removed);
+}
+
+/* ── Dialog / modal ─────────────────────────────────────────────────────────── */
+
+/* Two sizes only (modal.js MODAL_SIZE_WIDE); both grow with their content up to one cap. */
+dialog[open] {
+  z-index: 9999 !important;
+  position: fixed !important;
+  inset: 0;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  width: var(--modal-width);
+  max-width: var(--modal-width);
+  max-height: var(--modal-max-height);
+}
+
+dialog[open].modal--wide {
+  width: var(--modal-width-wide);
+  max-width: var(--modal-width-wide);
+}
+
+dialog[open] > article > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.modal__cancel {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.modal__cancel:hover {
+  color: var(--accent);
+}
+
+/* Exception to the one ring: the dialog itself takes focus only so the next Tab lands inside; a ring
+   round the whole dialog would be noise. */
+dialog[open]:focus-visible {
+  outline: none;
+}
+
+/* The demo's dialog: a panel with an ink rule, a header with a rule under it and no band,
+   over a 30% ink backdrop (components.css `.dialog`). */
+dialog[open]::backdrop {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+dialog[open] > article {
+  border: 1px solid var(--text);
+}
+
+dialog[open] > article > header {
+  background-color: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+dialog[open] > article > header h2 {
+  font-size: var(--font-size-base);
+  font-weight: 600; /* the demo's 700; the style guard caps weights at 600 (plan step 5) */
+  margin: 0;
+}
+
+/* showModal() blocks interaction with the page behind but not scrolling, so arrow keys
+   and the wheel fall through to the document. Lock it while any dialog is open. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+dialog[open] > article {
+  margin: 0;
+  width: 100%;
+  max-height: var(--modal-max-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* pin header + footer; only the body scrolls (sticky footer on tall modals). Flush with the
+   body rather than the base article's shaded band — a hairline divider is the only separator.
+   `--border`, not the base rule's `--card-border`: that token equals `--surface` in the light
+   theme, which made the divider invisible there. */
+dialog[open] > article > header,
+dialog[open] > article > footer {
+  flex: 0 0 auto;
+  background: none;
+  border-color: var(--border);
+}
+
+dialog[open] > article > section {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* Stop scroll chaining: reaching the end of the modal must not hand the wheel to the
+     page behind it. */
+  overscroll-behavior: contain;
+  /* Not `stable`: most modals (confirms, short forms) never scroll, and reserving
+     gutter space they never use read as a spurious empty scrollbar. The few modals
+     with genuinely long content (a roster, a long list) take a small one-time layout
+     shift when a scrollbar appears instead — cheaper than a permanent dead strip on
+     every other modal in the app. */
+  scrollbar-gutter: auto;
+  /* full-bleed to the article edges and re-pad (like header/footer) so the
+     scrollbar sits at the edge with content padded clear of it */
+  margin-left: calc(var(--space) * -1);
+  margin-right: calc(var(--space) * -1);
+  padding-left: var(--space);
+  padding-right: var(--space);
+}
+
+dialog[open] > article > footer {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* A scrolling section takes focus (modal.js) and sits flush against article's
+   overflow:hidden edge and the header/footer above/below it. An outward outline gets clipped on the sides and
+   painted over top/bottom by those siblings — drawing inward avoids both. */
+dialog[open] > article > section:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+}

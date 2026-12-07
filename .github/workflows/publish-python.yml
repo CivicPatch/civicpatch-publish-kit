@@ -1,0 +1,56 @@
+# Publishes the Python SDK when a tag like python-v0.1.0 is pushed. The tag must match pyproject's version.
+name: Publish Python SDK
+
+on:
+  push:
+    tags: ["python-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - name: Tag matches the package version
+        working-directory: sdks/python
+        run: |
+          version=$(uv version --short)
+          test "python-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
+      - run: mise run check
+      - run: mise run //sdks/python:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-dist
+          path: dist/python/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/python/
+      - uses: pypa/gh-action-pypi-publish@v1
+        with:
+          packages-dir: dist/python/
+
+  release:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: dist/python/
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/python/*

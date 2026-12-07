@@ -1,0 +1,26 @@
+[tools]
+uv = "0.11"
+
+[tasks.test]
+run = "uv run pytest"
+description = "Run the Python SDK's tests"
+
+[tasks.lint]
+run = "uv run ruff check ."
+description = "Run ruff on the Python SDK"
+
+[tasks.typecheck]
+run = "uv run pyright"
+description = "Type-check the Python SDK, strict"
+
+[tasks.build]
+run = "uv build --out-dir ../../dist/python"
+description = "Build the Python SDK's sdist and wheel into dist/python"
+
+[tasks.schema]
+run = "uv run python -m civicpatch_publisher.schema > ../../schema/update.v1.json"
+description = "Write the update format's JSON Schema to schema/, from the Python models"
+
+[tasks.check]
+depends = ["lint", "typecheck", "test"]
+description = "Lint, type-check and test the Python SDK"

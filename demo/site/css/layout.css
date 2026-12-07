@@ -1,0 +1,268 @@
+@layer layout {
+/* ── Layout ──────────────────────────────────────────────────────────────────
+   Page containers, the body ground, and the web-component loading states that
+   keep an undefined element from flashing. Shell: these rules are allowed to
+   speak to the page as a whole, which is why they are not in a component. */
+
+.page-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin: 1.6rem 0 1.4rem;
+}
+
+.page-head__title {
+  font-size: var(--font-size-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  max-width: 30ch;
+  margin: 0;
+}
+
+.page-head__end {
+  margin-left: auto;
+}
+
+/* navbar.css styles the bare `nav` selector (centred, a 3px rule) and elements.css spaces it
+   between; undo both for this breadcrumb. */
+.breadcrumb {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  max-width: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  border-bottom: none;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  text-transform: lowercase;
+}
+
+/* ── Multiplexer (large windows only; a page opts in with data-layout="mux") ──
+   One frame as wide as a signed-out page, centered: page links, head, rail and body. The page
+   scrolls as a document; the rail stays beside it. */
+
+@media (min-width: 901px) and (min-height: 900px) {
+  body:has([data-layout="mux"]) main.container-fluid {
+    padding-block: 0;
+    gap: 0;
+  }
+
+  [data-layout="mux"] {
+    /* Fixed, not a share of the window: in a capped frame a wider window must not narrow the body. */
+    --rail-width: 280px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--page-width);
+    margin-inline: auto;
+  }
+
+  /* Rules and panels span the frame as the sidebar does; text sits 0.85rem in, on the wordmark's edge. */
+  [data-layout="mux"] > :not(.sectioned, .page-head) {
+    box-sizing: border-box;
+    margin-inline: 0;
+    padding-inline: 0.85rem;
+  }
+
+  body:has([data-layout="mux"]) :is(civ-navbar nav, nav.nav--logged-out) {
+    padding-inline: 0.85rem;
+  }
+
+  [data-layout="mux"] .page-head {
+    margin: 0;
+    padding: 0.45rem 0.85rem 0.3rem;
+    gap: 0.85rem;
+  }
+
+  [data-layout="mux"] .page-head__title {
+    font-size: var(--font-size-title);
+  }
+
+  [data-layout="mux"] .sectioned {
+    border-top: 1px solid var(--pane-line);
+    gap: 0 1.25rem;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+
+  /* The page links above already draw this rule. */
+  [data-layout="mux"] .page-links + .sectioned {
+    border-top: 0;
+  }
+
+  /* Under a head or bar, the rule is that element's own bottom edge. */
+  [data-layout="mux"] > :not(.page-links):has(+ .sectioned) {
+    border-bottom: 1px solid var(--pane-line);
+  }
+
+  [data-layout="mux"] > :not(.page-links) + .sectioned {
+    border-top: 0;
+  }
+
+  [data-layout="mux"] .secnav {
+    position: static;
+    gap: 0;
+  }
+
+  [data-layout="mux"] .secnav__item,
+  [data-layout="mux"] .rail-filters__item {
+    border-radius: 0;
+    padding: 0.15rem 0.85rem;
+  }
+
+  /* A tinted panel that ends with its content, set apart by space rather than a rule. */
+  [data-layout="mux"] .sectioned__rail {
+    margin-top: 0.85rem;
+    padding: 0.6rem 0;
+    border-radius: var(--rail-radius);
+    background: var(--rail-tint);
+  }
+
+  /* A sidebar split into sections draws each as its own panel instead of one tint under all. */
+  [data-layout="mux"] .sectioned__rail:has(.rail-section) {
+    gap: var(--rail-section-gap);
+    padding: 0;
+    background: none;
+  }
+
+  [data-layout="mux"] .rail-section {
+    padding: 0.6rem 0;
+    border-radius: var(--rail-radius);
+    background: var(--rail-tint);
+  }
+
+  [data-layout="mux"] .rail-filters__group civ-select-state {
+    padding: 0 0.85rem;
+  }
+
+  [data-layout="mux"] .secbody {
+    min-width: 0;
+    padding: 0.5rem 0.7rem;
+  }
+
+  body:has([data-layout="mux"]) .about-footer {
+    display: none;
+  }
+}
+
+[data-layout="mux"] .pane__title {
+  position: sticky;
+  top: 0;
+  /* Above row links and source markers (z-index 1) that scroll under it. */
+  z-index: 2;
+}
+
+/* The page's title as the first line of its main column or first pane (the demo's .pane-lead). */
+.pane .page-head,
+.secbody > .page-head {
+  margin: 0 0 0.55rem;
+  padding: 0 0 0.55rem;
+  gap: 0.3rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pane .page-head__title,
+.secbody > .page-head .page-head__title {
+  font-size: var(--font-size-title);
+}
+
+.page-head__desc {
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+}
+
+/* ── Body background ─────────────────────────────────────────────────────── */
+
+body {
+  min-height: 100vh;
+}
+
+[data-theme="light"] body {
+  background: var(--bg);
+}
+
+/* ── Web component loading states ────────────────────────────────────────── */
+
+civ-navbar {
+  display: block;
+  flex: none;
+  /* customElements.define() flips :not(:defined) off synchronously, but haunted's
+     first paint lands a tick later — this holds the space through that gap, not
+     just before the element is defined. */
+  min-height: 34px;
+}
+
+/* A plain header on the page background, no rule under it. */
+civ-navbar nav,
+nav.nav--logged-out {
+  background: var(--header-bg);
+  color: var(--header-ink);
+}
+
+/* Capped and centered as the pages under it are, so the brand and the body share a left edge. */
+civ-navbar nav,
+nav.nav--logged-out {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: min(var(--page-width), 100% - 2 * var(--page-gutter));
+  margin-inline: auto;
+}
+
+/* The signed-in nav (rendered by navbar.js inside civ-navbar) and the static signed-out
+   nav (templates/partials/navbar-logged-out.html, no JS involved) share this; both sit
+   outside main (layouts/base.html). */
+civ-navbar nav,
+nav.nav--logged-out {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  padding: 0.875rem 0;
+  user-select: none;
+}
+
+/* The signed-in bar is the demo's: one short row. */
+civ-navbar nav {
+  min-height: 34px;
+  padding: 0.2rem 0;
+  gap: 1.5rem;
+}
+
+home-page:not(:defined),
+bulk-review-page:not(:defined),
+pipeline-runs-page:not(:defined),
+activity-page:not(:defined),
+issues-page:not(:defined),
+review-page:not(:defined),
+import-page:not(:defined),
+admin-page:not(:defined),
+roles-page:not(:defined) {
+  display: block;
+  min-height: 60vh;
+}
+
+/* ── Layout ──────────────────────────────────────────────────────────────── */
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main.container-fluid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.5rem var(--page-gutter) 2rem;
+  flex: 1;
+}
+
+/* The one place the page's base size is set. Everything sized in rem scales from here, so this is the
+   density knob for the whole app. Most text is --font-size-sm, so this is what keeps it readable. */
+:root,
+:host {
+  font-size: 15px;
+}
+
+}
