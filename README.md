@@ -74,13 +74,13 @@ The extension publishes by opening a pull request that adds the update to your f
 a GitHub repo; civicpatch reads the feed once it's merged. People sign in with GitHub from the extension's
 Settings; nobody makes or pastes a token.
 
-Once, by the feeds repo's owner:
+Once, by this repo's owner:
 
 1. Make the GitHub App: on GitHub, **Settings → Developer settings → GitHub Apps → New GitHub App**.
    Name it (e.g. "civicpatch publisher"), homepage the demo site; untick **Webhook → Active**; tick
    **Enable Device Flow**; **Repository permissions** Contents and Pull requests, both "Read and write";
    **Where can this GitHub App be installed?** "Only on this account". Create it.
-2. On the App's page, **Install App**, choose the feeds repo only.
+2. On the App's page, **Install App**, choose this repo (civicpatch-publish-kit) only.
 3. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
    `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
    flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
