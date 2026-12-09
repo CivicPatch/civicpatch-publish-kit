@@ -42,6 +42,11 @@ depends = ["install"]
 run = "npx vitest run --passWithNoTests --exclude tests/live.test.ts"
 description = "Run the extension's tests"
 
+[tasks.lint]
+depends = ["build"]
+run = "npx web-ext lint --source-dir .output/firefox-mv3 --self-hosted"
+description = "Mozilla's manifest and code checks on the built extension"
+
 [tasks.check]
-depends = ["typecheck", "test", "build"]
-description = "Type-check, test and build the extension"
+depends = ["typecheck", "test", "lint"]
+description = "Type-check, test, build and lint the extension"
