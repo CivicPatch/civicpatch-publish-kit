@@ -15,7 +15,7 @@ def _label_examples(table_html: str) -> str:
         if len(cells) > EXAMPLE_COLUMN:
             cells[EXAMPLE_COLUMN] = cells[EXAMPLE_COLUMN].replace("<td>", "<td data-label=Example>", 1)
         return "".join(cells)
-    return re.sub(r"<tr>.*?</tr>", row, table_html, flags=re.S)
+    return re.sub(r"<tr>.*?</tr>", row, table_html, flags=re.DOTALL)
 
 
 def _section(path: Path) -> tuple[str, str, str]:

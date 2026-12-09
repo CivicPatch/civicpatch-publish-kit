@@ -12,13 +12,13 @@ from pathlib import Path
 
 from adapters import ADAPTERS_V1, day_of, empowered_v1
 from engine import run, with_verified
-from feeds import listed_files, lines, safe_path, unread
+from feeds import lines, listed_files, safe_path, unread
 from feeds_page import FeedState, Outcome, render_feeds
 from model import RawUpdate, Received, fold, receive
 from page import FRONTEND
-from working_document import render_document
 from scenarios import BASE
 from scenarios import POLICY as SCENARIO_POLICY
+from working_document import render_document
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 # Each folder in data/ is a hosted publisher, named by its folder: the simulator trusts them all, as the
@@ -33,7 +33,7 @@ last_poll: list[Outcome] | None = None
 
 
 def feed_states() -> list[FeedState]:
-    states = []
+    states: list[FeedState] = []
     for publisher in PUBLISHERS:
         listing = listed_files((DATA / publisher / "datapackage.json").read_text())
         states.append(FeedState(publisher, listing.paths, read_files.get(publisher, frozenset()), listing.problem))

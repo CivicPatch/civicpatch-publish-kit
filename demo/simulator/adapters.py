@@ -2,7 +2,8 @@
 
 from datetime import datetime
 
-from model import SCRAPE, Adapter, Record, RawUpdate, Update
+from jsonish import as_list, as_object
+from model import SCRAPE, Adapter, Kind, RawUpdate, Record, Update
 
 EMPOWERED = "empowered.vote"
 DEMO = "demo.example"
@@ -13,7 +14,7 @@ ORGANIZATION_KEYS = {"Seattle City Council": "council", "Seattle Parks Board": "
 ORGANIZATION_ROSTER = "org.civicpatch.organization_roster"
 PEOPLE_CHANGES = "org.civicpatch.people_changes"
 DATASCHEMA_V1 = "https://civicpatch.org/schemas/updates/v1.json"
-TYPE_TO_KIND = {ORGANIZATION_ROSTER: "whole", PEOPLE_CHANGES: "changes"}
+TYPE_TO_KIND: dict[str, Kind] = {ORGANIZATION_ROSTER: "whole", PEOPLE_CHANGES: "changes"}
 
 
 def _one(value: object, field: str) -> str:
@@ -53,20 +54,28 @@ BOT = "bot"
 def _is_human(agent: object) -> bool:
     if agent is None:
         return False
-    if not isinstance(agent, dict) or agent.get("type") not in (HUMAN, BOT):
+    fields = as_object(agent)
+    if fields is None or fields.get("type") not in (HUMAN, BOT):
         raise TypeError("data.agent.type must be human or bot")
-    return agent["type"] == HUMAN
+    return fields["type"] == HUMAN
+
+
+def _record_object(item: object) -> dict[str, object]:
+    fields = as_object(item)
+    if fields is None:
+        raise TypeError("a record is not an object")
+    return fields
 
 
 def _cloudevent(raw: RawUpdate, name_field: str) -> Update:
     body = raw.body
     if body.get("dataschema") != DATASCHEMA_V1:
         raise ValueError(f"unknown dataschema {body.get('dataschema')!r}")
-    data = body["data"]
-    if not isinstance(data, dict):
+    data = as_object(body["data"])
+    if data is None:
         raise TypeError("data is not an object")
-    items = data["records"]
-    if not isinstance(items, list):
+    items = as_list(data["records"])
+    if items is None:
         raise TypeError("data.records is not a list")
     return Update(
         publisher=raw.publisher,
@@ -74,7 +83,7 @@ def _cloudevent(raw: RawUpdate, name_field: str) -> Update:
         kind=TYPE_TO_KIND[str(body["type"])],
         subject=_organization(data["organization_label"]) if "organization_label" in data else str(body["subject"]),
         seen_at=day_of(body["time"]),
-        records=tuple(_record(item, name_field, data.get("organization_label")) for item in items),
+        records=tuple(_record(_record_object(item), name_field, data.get("organization_label")) for item in items),
         human=_is_human(data.get("agent")),
     )
 

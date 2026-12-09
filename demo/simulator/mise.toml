@@ -18,6 +18,14 @@ description = "Write the working document, with civicpatch.org's CSS and fonts, 
 run = "uv run pytest -q"
 description = "Run the simulator's property tests"
 
+[tasks.lint]
+run = "uv run ruff check ."
+description = "Run ruff on the simulator"
+
+[tasks.typecheck]
+run = "uv run pyright"
+description = "Type-check the simulator, strict"
+
 [tasks.check]
-depends = ["test"]
-description = "Test the simulator"
+depends = ["lint", "typecheck", "test"]
+description = "Lint, type-check and test the simulator"

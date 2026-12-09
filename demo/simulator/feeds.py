@@ -4,6 +4,8 @@
 import json
 from dataclasses import dataclass
 
+from jsonish import as_list, as_object, as_objects
+
 
 @dataclass(frozen=True)
 class Listing:
@@ -23,19 +25,19 @@ class Line:
 
 def listed_files(datapackage: str) -> Listing:
     try:
-        package: object = json.loads(datapackage)
+        package = as_object(json.loads(datapackage))
     except json.JSONDecodeError as error:
         return Listing((), f"datapackage.json isn't JSON: {error.msg}")
-    if not isinstance(package, dict):
+    if package is None:
         return Listing((), "datapackage.json isn't a JSON object")
-    resources: object = package.get("resources")
-    for resource in resources if isinstance(resources, list) else []:
-        if isinstance(resource, dict) and resource.get("name") == "updates":
-            path: object = resource.get("path")
-            paths = [path] if isinstance(path, str) else path if isinstance(path, list) else []
-            if not paths or not all(isinstance(p, str) for p in paths):
+    for resource in as_objects(package.get("resources")):
+        if resource.get("name") == "updates":
+            path = resource.get("path")
+            paths: list[object] = [path] if isinstance(path, str) else as_list(path) or []
+            names = [p for p in paths if isinstance(p, str)]
+            if not names or len(names) != len(paths):
                 return Listing((), 'the "updates" resource lists no files')
-            return Listing(tuple(str(p) for p in paths))
+            return Listing(tuple(names))
     return Listing((), 'datapackage.json has no resource named "updates"')
 
 
@@ -57,12 +59,9 @@ def lines(file: str, text: str) -> tuple[Line, ...]:
         if not raw.strip():
             continue
         try:
-            event: object = json.loads(raw)
+            event = as_object(json.loads(raw))
         except json.JSONDecodeError as error:
             found.append(Line(file, number, None, f"not JSON: {error.msg}"))
             continue
-        if not isinstance(event, dict):
-            found.append(Line(file, number, None, "not a JSON object"))
-            continue
-        found.append(Line(file, number, {str(k): v for k, v in event.items()}))
+        found.append(Line(file, number, event, None if event is not None else "not a JSON object"))
     return tuple(found)

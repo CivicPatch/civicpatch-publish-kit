@@ -3,17 +3,14 @@
 import html
 import json
 
-from lessons import LESSONS, SHORT
 from adapters import ADAPTERS_V1
-from engine import run
-from page import APP_CSS, LEGEND, STYLE, _hint, _sent, _story, anchor, heading
-from scenarios import scenario_policy
-from visuals import dialogs_only, offices_table, timeline
-from publisher_page import OUTCOME, SAMPLES
 from copy_text import part_one as copied_part_one
-from scenarios import WEAKNESSES
-from engine import Result
-from scenarios import Scenario, results
+from engine import Result, run
+from lessons import LESSONS, SHORT
+from page import APP_CSS, LEGEND, STYLE, anchor, heading, hint, sent_steps, story
+from publisher_page import OUTCOME, SAMPLES
+from scenarios import WEAKNESSES, Scenario, results, scenario_policy
+from visuals import dialogs_only, offices_table, timeline
 
 DATE = "2026-12-06"
 
@@ -137,10 +134,10 @@ TIMELINE_MIN_SOURCES = 3
 
 
 def _picture(scenario: Scenario, result: Result) -> str:
-    sent = _sent(scenario)
+    sent = sent_steps(scenario)
     before = run(scenario.steps[:-1], scenario_policy(scenario), ADAPTERS_V1).roster
     if len({s.publisher for s in sent}) >= TIMELINE_MIN_SOURCES:
-        drawn = timeline(sent, anchor(scenario)) + _hint(scenario)
+        drawn = timeline(sent, anchor(scenario)) + hint(scenario)
     else:
         drawn = dialogs_only(sent, anchor(scenario))
     return drawn + offices_table(before, result.roster)
@@ -199,7 +196,7 @@ def _reviews() -> str:
 def _case(scenario: Scenario, result: Result) -> str:
     return (f"<article class='case case--story' id={anchor(scenario)}>{heading(scenario)}"
             f"<p>{html.escape(LESSONS[scenario.title].meaning)}</p>"
-            f"{_picture(scenario, result)}{_story(scenario, result)}</article>")
+            f"{_picture(scenario, result)}{story(scenario, result)}</article>")
 
 
 # Shown under Known weaknesses: the bad-actor cases, and two where stale or out-of-date data wins.
@@ -221,7 +218,7 @@ def _sections() -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]],
     by_title = {scenario.title: (scenario, result) for scenario, result, _ in rows}
     weaknesses = (
         "<p>These cases show what a mistaken or dishonest publisher can do today. The rules "
-        "don't catch them. We can undo an update or revoke a key once someone sees the damage. We can't yet "
+        "don't catch them. We can undo an update or stop trusting a publisher once someone sees the damage. We can't yet "
         "spot a publisher whose updates keep reversing others. Before shows the roster before the bad update, and After shows the damage.</p>"
         + "".join(_case(*by_title[title]) for title in WEAK_TITLES)
     )
@@ -229,11 +226,11 @@ def _sections() -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]],
         ("What if a publisher stops sending?",
          "Nothing changes. Its last update stands until a newer change from anyone replaces it."),
         ("What about a term that starts in the future?",
-         "<code>start_date</code> is only shown. Someone you send is added right away, so send them once "
-         "they take office."),
+         ("<code>start_date</code> is only shown. Someone you send is added right away, so send them once "
+         "they take office.")),
         ("What if two people have the same name?",
-         "We can't tell them apart yet. Two records with the same name in one place are one person to us, "
-         "holding both offices. This is a known weakness (section 5)."),
+         ("We can't tell them apart yet. Two records with the same name in one place are one person to us, "
+         "holding both offices. This is a known weakness (section 5).")),
     ]) + "".join(_case(s, r) for s, r in failing)
     copied = copied_part_one()
     # Examples are built from the samples, so they stay in code; the rest of Part I is copy/*.md.

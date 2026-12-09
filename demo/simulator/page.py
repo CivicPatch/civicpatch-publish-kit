@@ -5,13 +5,13 @@ import json
 from pathlib import Path
 
 from adapters import ADAPTERS_V1, ORGANIZATION_ROSTER, PEOPLE_CHANGES
-from engine import Approve, ReplayFlagged, Result, Rollback, Send, SetAdapters, SetPolicy, Step, run
+from engine import Approve, ReplayFlagged, Result, Rollback, Send, SetAdapters, Step, run
 from humans import Claim
+from jsonish import as_list, as_object, as_objects
 from lessons import SHORT
 from model import SCRAPE
-from scenarios import COUNCIL, Scenario, results, scenario_policy
 from publisher_page import COUNCIL_NAME, SUBJECT
-from scenarios import MAYOR_OFFICE, PARKS
+from scenarios import COUNCIL, MAYOR_OFFICE, PARKS, Scenario, scenario_policy
 from visuals import Sent, day_date, day_words, offices_table, timeline
 
 # civicpatch.org's stylesheets and fonts, from a civicpatch-tools checkout beside this repo.
@@ -103,13 +103,7 @@ tr.row--joined, tr.row--left, tr.row--asked { --text-muted: var(--text); }
 
 
 def _names(records: object) -> str:
-    if not isinstance(records, list):
-        return "nobody"
-    parts = []
-    for item in records:
-        if isinstance(item, dict):
-            name = item.get("name") or item.get("full_name") or "?"
-            parts.append(str(name))
+    parts = [str(item.get("name") or item.get("full_name") or "?") for item in as_objects(records)]
     return ", ".join(parts) or "nobody"
 
 
@@ -118,9 +112,10 @@ ORGANIZATION_NAMES = {COUNCIL: COUNCIL_NAME, MAYOR_OFFICE: "Office of the Mayor"
                       "zoning-board": "Zoning Board of Adjustment"}
 
 
-def _record(item: object, subject: str) -> object:
-    if not isinstance(item, dict) or "organization_label" not in item:
-        return item
+def _record(value: object, subject: str) -> object:
+    item = as_object(value)
+    if item is None or "organization_label" not in item:
+        return value
     label = item["organization_label"]
     # The simulation's subject is the organization; a record left naming the council belongs to it.
     if label == COUNCIL and subject != COUNCIL:
@@ -130,17 +125,17 @@ def _record(item: object, subject: str) -> object:
 
 def _event(step: Send) -> dict[str, object]:
     body = step.raw.body
-    data = body.get("data")
-    records = data.get("records") if isinstance(data, dict) else None
-    shown = {**body, "subject": SUBJECT}
+    data = as_object(body.get("data")) or {}
+    records = as_list(data.get("records"))
+    shown: dict[str, object] = {**body, "subject": SUBJECT}
     if str(body.get("time")).isdigit():
         shown["time"] = f"{day_date(int(str(body['time']))).isoformat()}T09:00:00Z"
-    if isinstance(records, list):
+    if records is not None:
         shown["data"] = {**data, "records": [_record(item, str(body.get("subject"))) for item in records]}
     return {"specversion": "1.0", "id": step.raw.id, "source": f"https://{step.raw.publisher}", **shown}
 
 
-def _hint(scenario: Scenario) -> str:
+def hint(scenario: Scenario) -> str:
     if not any(isinstance(step, Send) for step in scenario.steps):
         return ""
     return "<p class=muted>Select a mark, or JSON in Step by step, to see what was sent.</p>"
@@ -151,7 +146,7 @@ def _send_words(step: Send, outcome: str, dialog_id: str) -> str:
     who = "civicpatch" if step.raw.publisher == SCRAPE else step.raw.publisher
     kind = KIND_WORDS.get(str(body.get("type")), "an update")
     data = body.get("data")
-    names = _names(data.get("records") if isinstance(data, dict) else None)
+    names = _names((as_object(data) or {}).get("records"))
     subject = str(body.get("subject"))
     place = "" if subject == COUNCIL else f" for {ORGANIZATION_NAMES.get(subject, subject)}"
     time = str(body.get("time"))
@@ -180,9 +175,8 @@ def _step_words(scenario: Scenario, index: int, step: Step) -> str:
         return f"We undo update {html.escape(step.id)} from {html.escape(step.publisher)}."
     if isinstance(step, Approve):
         return f"A civicpatch user approves update {html.escape(step.id)} from {html.escape(step.publisher)}."
-    if isinstance(step, SetPolicy):
-        return "We revoke the publisher's key."
-    return ""
+    # The only step left is SetPolicy.
+    return "We stop trusting the publisher."
 
 
 def _after(result: Result) -> str:
@@ -192,8 +186,8 @@ def _after(result: Result) -> str:
     return f"<p class=after><b>Council after:</b> {roster}.{asked}</p>"
 
 
-def _sent(scenario: Scenario) -> list[Sent]:
-    sent = []
+def sent_steps(scenario: Scenario) -> list[Sent]:
+    sent: list[Sent] = []
     for index, step in enumerate(scenario.steps):
         if isinstance(step, Claim):
             sent.append(Sent("civicpatch user", step.day, False, "person"))
@@ -210,10 +204,10 @@ def _sent(scenario: Scenario) -> list[Sent]:
 
 def picture(scenario: Scenario, result: Result) -> str:
     before = run(scenario.steps[:-1], scenario_policy(scenario), ADAPTERS_V1).roster
-    return timeline(_sent(scenario), anchor(scenario)) + _hint(scenario) + offices_table(before, result.roster)
+    return timeline(sent_steps(scenario), anchor(scenario)) + hint(scenario) + offices_table(before, result.roster)
 
 
-def _story(scenario: Scenario, result: Result) -> str:
+def story(scenario: Scenario, result: Result) -> str:
     steps = "".join(f"<li>{_step_words(scenario, i, s)}</li>" for i, s in enumerate(scenario.steps))
     return f"<details class=steps><summary>Step by step</summary><ol>{steps}</ol>{_after(result)}</details>"
 

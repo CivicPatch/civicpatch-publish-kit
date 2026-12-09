@@ -82,7 +82,7 @@ def _event(id: str, kind: str, time: str, records: list[dict[str, object]]) -> d
             "subject": SUBJECT, "time": time, "dataschema": DATASCHEMA_V1, "data": data}
 
 
-SAMPLES: list[tuple[str, str, object]] = [
+SAMPLES: list[tuple[str, str, dict[str, object]]] = [
     ("An organization roster", "Everyone in one organization on the day you checked it.",
      _event("ev-000123", ORGANIZATION_ROSTER, "2026-12-01T17:00:00Z", [
          {"name": "Jane Doe", "label": "Council Member, District 1", "organization_label": COUNCIL_NAME,

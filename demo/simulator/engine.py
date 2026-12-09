@@ -1,5 +1,6 @@
 """Runs a scenario's steps through receive and fold."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from humans import Claim, apply_claims, claims_from_checked
@@ -49,7 +50,7 @@ class Result:
     roster: Roster
 
 
-def run(steps: list[Step], policy: Policy, adapters: dict[str, Adapter]) -> Result:
+def run(steps: Sequence[Step], policy: Policy, adapters: dict[str, Adapter]) -> Result:
     received: list[Received] = []
     claims: list[Claim] = []
     approved: set[tuple[str, str]] = set()

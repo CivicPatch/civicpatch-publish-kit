@@ -78,7 +78,7 @@ class Person:
 
 @dataclass(frozen=True)
 class Roster:
-    people: dict[str, dict[str, Person]] = field(default_factory=dict)
+    people: dict[str, dict[str, Person]] = field(default_factory=dict[str, dict[str, Person]])
     reviews: tuple[str, ...] = ()
     held: tuple[str, ...] = ()
     dismissed: tuple[str, ...] = ()
@@ -228,7 +228,7 @@ def _views(
     publisher: str, organization: str, key: str, updates: list[Update], held: set[str]
 ) -> list[tuple[int, bool, Record | None, str]]:
     """What one publisher said about one office, oldest first: present, absent, or nothing."""
-    views = []
+    views: list[tuple[int, bool, Record | None, str]] = []
     for update in sorted((u for u in updates if u.publisher == publisher), key=lambda u: u.seen_at):
         if update.id in held:
             continue
@@ -336,7 +336,7 @@ def _held_for_issues(updates: list[Update], approved: frozenset[tuple[str, str]]
                 held.discard(superseded)
                 lines = [line for line in lines if f" {superseded} from " not in line]
         first = update.publisher == SCRAPE and update.seen_at == first_run
-        found = set() if first or (update.publisher, update.id) in approved else _issues(update, people, holders)
+        found: set[str] = set() if first or (update.publisher, update.id) in approved else _issues(update, people, holders)
         if found:
             held.add(update.id)
             held_by_feed.setdefault(feed, []).append(update.id)
