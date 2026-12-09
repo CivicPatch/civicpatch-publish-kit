@@ -1,5 +1,9 @@
 /** What Claude is asked for, and how its answer becomes records in civicpatch's update format. */
 import { z } from "zod";
+
+// Zod otherwise probes for `new Function`, which the extension's content security policy blocks (security
+// review 2026-12-08, E6): harmless, but a policy violation in the console.
+z.config({ jitless: true });
 import type { Pick } from "./pick";
 
 /** The shape Claude must answer in: the format's record fields, minus `source_url`, which the page supplies. */
@@ -62,6 +66,15 @@ export function toRecords(extraction: Extraction, sourceUrl: string): UpdateReco
     const trimmed = value?.trim();
     return trimmed ? trimmed : undefined;
   };
+  // Only web links: a `javascript:` or `data:` link would pass the schema (security review 2026-12-08, E1).
+  const link = (value: string | null): string | undefined => {
+    const trimmed = text(value);
+    try {
+      return trimmed && ["http:", "https:"].includes(new URL(trimmed).protocol) ? trimmed : undefined;
+    } catch {
+      return undefined;
+    }
+  };
   const date = (value: string | null): string | undefined => {
     const trimmed = text(value);
     return trimmed && DATE.test(trimmed) && !Number.isNaN(Date.parse(trimmed)) ? trimmed : undefined;
@@ -71,7 +84,7 @@ export function toRecords(extraction: Extraction, sourceUrl: string): UpdateReco
     .filter((x): x is { name: string; label: string; r: Extraction["records"][number] } => !!x.name && !!x.label)
     .map(({ name, label, r }) => {
       const record: UpdateRecord = { name, label, source_url: sourceUrl };
-      const optional = { email: text(r.email), phone: text(r.phone), url: text(r.url), image: text(r.image),
+      const optional = { email: text(r.email), phone: text(r.phone), url: link(r.url), image: link(r.image),
         start_date: date(r.start_date), end_date: date(r.end_date) };
       for (const [key, value] of Object.entries(optional)) if (value !== undefined) Object.assign(record, { [key]: value });
       const others = r.other_names.map((n) => n.trim()).filter((n) => n !== "" && n !== name);

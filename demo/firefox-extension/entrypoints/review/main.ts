@@ -53,7 +53,10 @@ function renderRecords(): void {
     });
     const last = document.createElement("td");
     last.append(remove);
-    row.append(cell(record.name), cell(record.label), cell(contact), cell(term), last);
+    // Every field is shown, links as plain text: what the person sees is all that goes into the update
+    // (security review 2026-12-08, E1).
+    const links = [record.url, record.image].filter(Boolean).join("\n");
+    row.append(cell(record.name), cell((record.other_names ?? []).join(", ")), cell(record.label), cell(contact), cell(term), cell(links), last);
     return row;
   }));
   say("#read-status", `${records.length} officials.`);
