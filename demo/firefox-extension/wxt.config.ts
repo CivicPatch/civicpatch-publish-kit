@@ -13,7 +13,17 @@ export default defineConfig({
     host_permissions: ["https://civicpatch.org/*", "https://github.com/login/*"],
     description: "Pick the officials on a council page and turn them into a civicpatch roster update.",
     browser_specific_settings: {
-      gecko: { id: "publisher-demo@civicpatch.org" },
+      gecko: {
+        id: "publisher-demo@civicpatch.org",
+        // Firefox shows this before install (Firefox 140+, hence the minimum). What leaves the browser: the
+        // picked part of a page, to Anthropic and, as the update, to GitHub (websiteContent); the officials'
+        // names and contacts read from it, and the feed contact typed in Settings (personallyIdentifyingInfo).
+        // The GitHub sign-in token goes only to GitHub, which issued it, so it isn't declared.
+        strict_min_version: "140.0",
+        data_collection_permissions: { required: ["websiteContent", "personallyIdentifyingInfo"] },
+      },
+      // Firefox for Android shows the declaration from 142.
+      gecko_android: { strict_min_version: "142.0" },
     },
   },
 });
