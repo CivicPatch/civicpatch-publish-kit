@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { curlCommand, shellQuote } from "./curl";
 import { parseSearch, searchFromOrganization } from "./places";
 import { buildRoster, type RosterInput } from "./update";
 import { checkUpdate } from "./validate";
@@ -33,16 +32,6 @@ describe("checkUpdate", () => {
     expect(checkUpdate(bad).join("\n")).toMatch(/subject/);
     const noName = await buildRoster({ ...input, records: [{ name: "", label: "Mayor", source_url: "u" } as never] });
     expect(checkUpdate({ ...noName, data: { ...noName.data, records: [{ label: "Mayor", source_url: "u" }] } }).join("\n")).toMatch(/name/);
-  });
-});
-
-describe("curlCommand", () => {
-  it("quotes the update for the shell and keeps the key out", async () => {
-    const update = await buildRoster({ ...input, organizationLabel: "O'Fallon City Council" });
-    const command = curlCommand("https://civicpatch.org/api/v1/updates", update);
-    expect(command).toContain("$CIVICPATCH_API_KEY");
-    expect(command).toContain(`O'\\''Fallon`);
-    expect(shellQuote("a'b")).toBe(`'a'\\''b'`);
   });
 });
 

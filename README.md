@@ -101,8 +101,7 @@ Live checks, which spend a little on the Anthropic key and open a real pull requ
 `data/live-check/`; close it afterwards; `GITHUB_TOKEN` is any token that can push to the repo, e.g.
 `gh auth token`, used only for this run):
 `ANTHROPIC_API_KEY=<key> GITHUB_TOKEN=<token> GITHUB_REPO=<owner/name> mise run live`.
-Each half runs only when its variables are set (`SIMULATOR_URL` still runs the old send-to-simulator
-check). It worked if no test fails.
+Each half runs only when its variables are set. It worked if no test fails.
 
 ## Publishing the demo site
 
