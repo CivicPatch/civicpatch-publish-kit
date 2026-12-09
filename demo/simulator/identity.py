@@ -1,9 +1,12 @@
 """Who each record is: civicpatch's own resolver (shared), so a name spelled differently is the same person."""
+# shared ships without type information (no py.typed), and this module is the simulator's only use of it: its
+# results are cast to types in `_resolve`, so nothing untyped leaves this file.
+# pyright: reportMissingTypeStubs=false, reportUnknownVariableType=false
 
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from shared.schemas import Person
 from shared.utils.name_utils import person_list_to_identities
@@ -17,21 +20,26 @@ if TYPE_CHECKING:
 JURISDICTION = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 
 
+def _resolve(names: list[str], known: list[Person]) -> list[Person | None]:
+    """The known person each name resolves to, or None."""
+    resolutions = cast(list[dict[str, object]],
+                       resolve_people_ids([{"name": name} for name in names], known, person_list_to_identities(known)))
+    return [cast(Person | None, resolution["person"]) for resolution in resolutions]
+
+
 def identified(updates: list[Update]) -> list[Update]:
     """Each record renamed to the person it resolves to among those seen in earlier updates, and tagged with them."""
-    from model import person_key  # noqa: PLC0415 - model imports this module
+    from model import person_key
 
     known: list[Person] = []
     result: list[Update] = []
     for update in updates:
         # As people_derivation does: records with one name in one update are one person, resolved once.
         names = list(dict.fromkeys(record.name for record in update.records))
-        resolutions = resolve_people_ids([{"name": name} for name in names], known, person_list_to_identities(known))
         who: dict[str, tuple[str, str]] = {}
-        for name, resolution in zip(names, resolutions):
-            person = resolution["person"]
+        for name, person in zip(names, _resolve(names, known)):
             if person is not None:
-                who[name] = (person.id, person.name)
+                who[name] = (str(person.id), str(person.name))
                 continue
             # Readable ids: the name, numbered when a second person has it.
             taken = {p.id for p in known}

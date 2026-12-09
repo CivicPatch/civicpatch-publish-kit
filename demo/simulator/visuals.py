@@ -66,7 +66,8 @@ def timeline(sent: list[Sent], prefix: str) -> str:
     def x(day: int) -> float:
         return left + 20 + (day - first) / span * (width - left - 50)
 
-    parts, dialogs = [], []
+    parts: list[str] = []
+    dialogs: list[str] = []
     for i, publisher in enumerate(lanes):
         y = 20 + i * lane
         parts.append(f"<text x=0 y={y + 4} class=lane>{html.escape(_who(publisher))}</text>")
@@ -114,7 +115,7 @@ def _axis(days: list[int], x: Callable[[int], float], y: int, left: int, width: 
 
 
 def _offices(roster: Roster) -> dict[str, tuple[str, str, str, Person]]:
-    found = {}
+    found: dict[str, tuple[str, str, str, Person]] = {}
     for organization, members in roster.people.items():
         for key, person in members.items():
             found[f"{organization} | {key}"] = (person.name, person.labels[0] if person.labels else "", organization,
@@ -137,7 +138,7 @@ def _asked(roster: Roster) -> set[str]:
 def offices_table(before: Roster, after: Roster) -> str:
     was, now = _offices(before), _offices(after)
     asked = _asked(after)
-    rows = []
+    rows: list[str] = []
     for key in sorted(set(was) | set(now)):
         name, label, organization, person = now.get(key) or was[key]
         office_key = key.split(" | ", 1)[1]

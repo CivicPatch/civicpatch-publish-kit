@@ -1,6 +1,6 @@
 """Edge cases: what a person would want, against what the proposed rules do."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from adapters import ADAPTERS_FIXED, ADAPTERS_V1, DATASCHEMA_V1, EMPOWERED, ORGANIZATION_ROSTER, PEOPLE_CHANGES
@@ -35,18 +35,20 @@ def posts(result: Result) -> set[tuple[str, str]]:
 
 
 def event(
-    publisher: str, id: str, kind: str, time: int, *records: dict[str, object],
-    subject: str = COUNCIL, received_at: int | None = None, agent: dict[str, object] | None = None,
+    publisher: str, id: str, kind: str, time: int, *records: Mapping[str, object],
+    subject: str = COUNCIL, received_at: int | None = None, agent: Mapping[str, object] | None = None,
     dataschema: str | None = DATASCHEMA_V1,
 ) -> Send:
-    data: dict[str, object] = {"records": list(records)} | ({"agent": agent} if agent else {})
+    data: dict[str, object] = {"records": [dict(record) for record in records]}
+    if agent:
+        data["agent"] = dict(agent)
     body: dict[str, object] = {"type": kind, "subject": subject, "time": str(time), "data": data}
     if dataschema is not None:
         body["dataschema"] = dataschema
     return Send(RawUpdate(publisher, id, body, time if received_at is None else received_at))
 
 
-def scrape(id: str, time: int, *records: dict[str, object]) -> Send:
+def scrape(id: str, time: int, *records: Mapping[str, object]) -> Send:
     return event(SCRAPE, id, WHOLE, time, *records)
 
 
@@ -69,7 +71,7 @@ SIX_PARTNERS: list[Step] = list(BASE) + [event(p, f"{p}-10", WHOLE, 10, JANE, BO
 class Scenario:
     title: str
     desired: str
-    steps: list[Step]
+    steps: Sequence[Step]
     check: Callable[[Result], bool]
 
 
@@ -86,7 +88,7 @@ def emails_of(result: Result, name: str) -> tuple[str, ...]:
     return next((p.emails for p in people.values() if p.name == name), ())
 
 
-SCENARIOS: list[Scenario] = [
+_CORE: list[Scenario] = [
     Scenario("Scrape alone", "Jane, Bob and Mia on the roster", BASE,
              lambda r: names(r) == {"Jane Doe", "Bob Ray", "Mia Lee"}),
     Scenario("Verified whole roster agrees", "No change, no review",
@@ -179,7 +181,7 @@ SCENARIOS: list[Scenario] = [
              lambda r: "Bob Ray" in names(r) and not r.roster.reviews),
     Scenario("Publisher X tracks 6 offices, Y tracks 7: Y's seventh is kept", "All 7 kept; X's roster never ends the 7th",
              X_Y_BASE + [event("x.example", "x2", WHOLE, 20, *SIX)],
-             lambda r: names(r) == set(n for n in NAMES_7)),
+             lambda r: names(r) == set(NAMES_7)),
     Scenario("Y reports the seventh office's holder left", "The seventh leaves; the other 6 stay",
              X_Y_BASE + [event("y.example", "y2", WHOLE, 20, *SIX)],
              lambda r: names(r) == set(NAMES_7[:6])),
@@ -231,7 +233,7 @@ SCENARIOS: list[Scenario] = [
              lambda r: "Bob Ray" in names(r)),
 ]
 
-SCENARIOS += [
+_MORE_1: list[Scenario] = [
     Scenario("civicpatch drops Bob after a partner still lists him", "Bob leaves: civicpatch changed its view last",
              BASE + [event(EMPOWERED, "e0", WHOLE, 11, JANE, BOB, MIA), scrape("s2", 20, JANE, MIA)],
              lambda r: "Bob Ray" not in names(r)),
@@ -246,7 +248,7 @@ FAKES = [{"name": f"Fake Person {i}", "label": f"Council Member, District {i + 1
 
 
 # The last step is the fix: the table's Before column shows the weakness, After shows it put right.
-SCENARIOS += [
+_MORE_2: list[Scenario] = [
     Scenario("A roster swaps two council members' districts", "Held as a changed membership post for a user to check",
              BASE + [event(EMPOWERED, "e0", WHOLE, 11, JANE, BOB, MIA),
                      event(EMPOWERED, "e1", WHOLE, 12, {**JANE, "label": BOB["label"]}, {**BOB, "label": JANE["label"]}, MIA)],
@@ -267,7 +269,7 @@ SCENARIOS += [
 JANE_D3 = {**JANE, "label": SAM["label"]}
 
 # The review queue stays current (plan, open question on arrival order: proposals 1 to 3).
-SCENARIOS += [
+_MORE_3: list[Scenario] = [
     Scenario("A review closes once newer data settles its post", "Dismissed: approving it would change nothing",
              BASE + [event(EMPOWERED, "e1", WHOLE, 12, JANE_D3, BOB, MIA), scrape("s2", 13, JANE_D3, BOB, MIA),
                      Approve(SCRAPE, "s2")],
@@ -286,7 +288,7 @@ SCENARIOS += [
              and any(" o1 from " in x for x in r.roster.reviews) and "e1: a newer review covers its posts" in r.roster.dismissed),
 ]
 
-SCENARIOS += [
+_MORE_4: list[Scenario] = [
     Scenario("A person-checked roster moves Jane", "Used at once, as a civicpatch user's edit; no review",
              BASE + [event(EMPOWERED, "e1", WHOLE, 12, JANE_D3, BOB, MIA, agent=PERSON)],
              lambda r: not r.roster.reviews and ("Jane Doe", JANE_D3["label"]) in posts(r)),
@@ -328,7 +330,7 @@ WEAKNESSES: list[Scenario] = [
                      event(BAD_ACTOR, "b2", WHOLE, 13, JANE, BOB, MIA)],
              lambda r: "Bob Ray" in names(r) and not r.roster.reviews),
 ]
-SCENARIOS += WEAKNESSES
+SCENARIOS: list[Scenario] = [*_CORE, *_MORE_1, *_MORE_2, *_MORE_3, *_MORE_4, *WEAKNESSES]
 
 
 def scenario_policy(scenario: Scenario) -> Policy:
