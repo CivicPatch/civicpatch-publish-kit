@@ -1,14 +1,28 @@
-# Sub-project tasks run from here as //sdks/python:<task>. Add each new SDK or demo with its own
-# mise.toml to config_roots.
+# Every task a person runs is here under a plain name (`mise run <name>`); the `//path:task` names stay in
+# this file. The sub-projects' other tasks are steps of these. Add each new SDK or demo with its own mise.toml to config_roots.
 monorepo_root = true
 
 [monorepo]
-config_roots = ["sdks/python", "demo/simulator"]
+config_roots = ["sdks/python", "demo/simulator", "demo/firefox-extension"]
 
 [tasks.demo]
 depends = ["//demo/simulator:serve", "//demo/simulator:serve-site"]
-description = "Rebuild demo/site and serve it on :8767, with the simulator on :8766; on the Tailscale address, else localhost; DEMO_HOST=<ip> to choose"
+description = "Rebuild demo/site and serve it on :8767, with the simulator on :8766; on 127.0.0.1, or DEMO_HOST"
+
+[tasks.extension]
+depends = ["//demo/firefox-extension:share"]
+description = "Build and zip the Firefox extension, and serve the zip on :8769 to load on your own computer"
 
 [tasks.check]
-depends = ["//sdks/python:check", "//demo/simulator:check"]
+# The Python SDK is out of this check while it's reworked separately (2026-12-07); add
+# "//sdks/python:check" back with it, and a root `schema` task for its schema.
+depends = ["//demo/simulator:check", "//demo/firefox-extension:check"]
 description = "Every check CI runs"
+
+[tasks.live]
+depends = ["//demo/firefox-extension:live"]
+description = "The extension's checks against real Claude and GitHub; each runs only when its variables are set (README)"
+
+[tasks.site]
+depends = ["//demo/simulator:build"]
+description = "Rebuild demo/site without serving it"
