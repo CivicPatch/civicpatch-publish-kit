@@ -22,7 +22,7 @@ from working_document import render_document
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 # Each folder in data/ is a hosted publisher, named by its folder: the simulator trusts them all, as the
-# feeds repo's folder check (extension plan, step 10) would vouch for who wrote each one.
+# repo's folder check (extension plan, step 10) would vouch for who wrote each one.
 PUBLISHERS = sorted(p.name for p in DATA.iterdir() if (p / "datapackage.json").is_file()) if DATA.is_dir() else []
 POLICY = with_verified(SCENARIO_POLICY, *PUBLISHERS)
 ADAPTERS = {**ADAPTERS_V1, **{publisher: empowered_v1 for publisher in PUBLISHERS}}
