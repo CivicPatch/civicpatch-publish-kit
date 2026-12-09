@@ -3,7 +3,7 @@ uv = "0.11"
 
 [tasks.serve]
 run = "uv run python server.py 8766 ${DEMO_HOST:-127.0.0.1}"
-description = "Serve the working document and a fake /api/v1/updates on :8766; on 127.0.0.1, or DEMO_HOST"
+description = "Serve the working document and the feeds page with Poll now on :8766; on 127.0.0.1, or DEMO_HOST"
 
 [tasks.serve-site]
 depends = ["build"]
