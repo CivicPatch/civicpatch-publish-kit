@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>civicpatch publisher: review</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Turn this page into a civicpatch update</h1>
+      <p id="source"></p>
+      <details>
+        <summary>What you picked, as Markdown</summary>
+        <pre id="markdown" tabindex="0"></pre>
+      </details>
+
+      <section aria-labelledby="read-heading">
+        <h2 id="read-heading">1. Read it with Claude</h2>
+        <p>Sends the Markdown above to Anthropic with your key, and asks for the officials in civicpatch's format.</p>
+        <button id="read" type="button">Read with Claude</button>
+        <p id="read-status" role="status"></p>
+        <div id="records-wrap" hidden>
+          <table id="records">
+            <caption>Officials Claude found. Remove any that shouldn't be there.</caption>
+            <thead><tr><th scope="col">Name</th><th scope="col">Office</th><th scope="col">Contact</th><th scope="col">Term</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="org-heading" id="org-section" hidden>
+        <h2 id="org-heading">2. The organization and place</h2>
+        <label for="organization">Organization, as the page names it</label>
+        <input id="organization" type="text" />
+        <form id="place-search" class="inline">
+          <label for="place-query">Find the place</label>
+          <input id="place-query" type="search" />
+          <button type="submit">Search civicpatch</button>
+        </form>
+        <p id="place-status" role="status"></p>
+        <fieldset id="places" hidden>
+          <legend>Which place is this update about?</legend>
+          <div id="place-options"></div>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="build-heading" id="build-section" hidden>
+        <h2 id="build-heading">3. The update</h2>
+        <label class="check"><input id="human" type="checkbox" /> I checked every record against the page myself</label>
+        <p class="help">Leave this off unless you did: a checked update goes live at once and skips civicpatch's review,
+          and your key needs civicpatch's permission to send one.</p>
+        <button id="build" type="button">Build the update</button>
+        <p id="build-status" role="status"></p>
+        <pre id="update" tabindex="0" hidden></pre>
+      </section>
+
+      <section aria-labelledby="send-heading" id="send-section" hidden>
+        <h2 id="send-heading">4. Propose it on GitHub</h2>
+        <p>Opens a pull request on <code id="repo"></code> that adds this update to <code id="folder"></code> and lists it in
+          that folder's <code>datapackage.json</code>. civicpatch reads the feed once the pull request is merged.</p>
+        <button id="propose" type="button">Open the pull request</button>
+        <p id="send-status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
