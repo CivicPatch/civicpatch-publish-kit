@@ -2,7 +2,7 @@
 
 You publish your updates as files, and we fetch them. Together the files are your feed. Keep your feed in one of two places:
 
-- **With us.** You get a folder, `data/<your name>/`, in our civicpatch-publish-kit repository on GitHub. You add updates by pull request, and you can change only your own folder. Our browser extension makes the pull request for you: pick the officials on your council page, check what it read, and open it.
+- **With us.** You get a folder, `data/<your name>/`, in our open-data repository for your state on GitHub. You add updates by pull request, and you can change only your own folder. Our browser extension makes the pull request for you: pick the officials on your council page, check what it read, and open it.
 - **On your own site.** Give us the URL of your `datapackage.json`. It must use HTTPS, on a domain you control.
 
 We read both the same way.

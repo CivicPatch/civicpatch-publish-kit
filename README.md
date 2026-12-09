@@ -9,7 +9,7 @@ civicpatch or writing them as a feed.
 | `sdks/python/` | The Python SDK, its own uv project |
 | `sdks/node/` | The Node SDK (not started) |
 | `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
-| `data/` | Each demo publisher's data, one folder each (not started) |
+| `data/` | The demo's sample feeds, one folder per publisher; real publishers' feeds live in `open-data-<state>` repos |
 | `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of the feeds in `data/` |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
@@ -71,24 +71,28 @@ To try it in Firefox on your own computer when the code is on another machine (a
    A temporary add-on is gone when Firefox restarts.
 
 The extension publishes by opening a pull request that adds the update to your folder under `data/` in
-a GitHub repo; civicpatch reads the feed once it's merged. People sign in with GitHub from the extension's
+your state's `open-data-<state>` repo on GitHub (e.g. `open-data-wa`); civicpatch reads the feed once it's merged. People sign in with GitHub from the extension's
 Settings; nobody makes or pastes a token.
 
-Once, by this repo's owner:
+Once, by whoever owns the state repos:
 
-1. Make the GitHub App: on GitHub, **Settings → Developer settings → GitHub Apps → New GitHub App**.
+1. For each state, make a public repo named `open-data-<state>` holding only a `data/` folder (a
+   `data/.gitkeep` will do): no workflows that publish, no secrets. It worked if GitHub shows the repo
+   with `data/` in it.
+2. Make the GitHub App: on GitHub, **Settings → Developer settings → GitHub Apps → New GitHub App**.
    Name it (e.g. "civicpatch publisher"), homepage the demo site; untick **Webhook → Active**; tick
    **Enable Device Flow**; **Repository permissions** Contents and Pull requests, both "Read and write";
    **Where can this GitHub App be installed?** "Only on this account". Create it.
-2. On the App's page, **Install App**, choose this repo (civicpatch-publish-kit) only.
-3. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
+3. On the App's page, **Install App**, choose **Only select repositories** and pick the `open-data-<state>`
+   repos. Add each new state's repo here too.
+4. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
    `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
    flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
-4. For each publisher: the repo's **Settings → Collaborators → Add people**, with write access. A
+5. For each publisher: their state repo's **Settings → Collaborators → Add people**, with write access. A
    required check keeps each in their own folder (plan step 10, not built yet).
 
 Each person, once: open the extension's **Settings**, fill in every field (your Anthropic API key from the
-Claude Console, your feed's publisher name, website, contact name and email, the repo as `owner/name`,
+Claude Console, your feed's publisher name, website, contact name and email, your state's repo as `owner/open-data-<state>`,
 your folder, e.g. `creyton`) and **Save**; then **Sign in with GitHub**, allow Firefox to reach
 github.com, open the link it shows, and enter the code. It worked if Settings say "Signed in as
 <your login>". The sign-in lasts 8 hours and renews itself for up to 6 months.
