@@ -15,10 +15,11 @@ from scenarios import WEAKNESSES
 from engine import Result
 from scenarios import Scenario, results
 
-DATE = "2026-12-05"
+DATE = "2026-12-06"
 
 
 DOCUMENT_STYLE = """
+.document .theme-toggle { float: right; margin-top: 0.5rem; font-size: var(--font-size-sm); }
 .document h2 { counter-increment: none; }
 .document h2.part { font-size: var(--font-size-title); border-bottom: 2px solid var(--text); margin-top: 3rem; }
 .document .meta { font-family: var(--font-mono); font-size: var(--font-size-sm); color: var(--text-muted); }
@@ -249,6 +250,20 @@ def _sections() -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]],
 
 
 # A link or search landing inside a folded section opens it; focus is left where the browser puts it.
+# The saved choice, else the system setting, before first paint, so the page never flashes the other theme.
+THEME_FIRST_PAINT = ("document.documentElement.dataset.theme = localStorage.getItem('theme')"
+                     " || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');")
+THEME_TOGGLE = """{
+  const root = document.documentElement, button = document.querySelector(".theme-toggle");
+  const show = () => button.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+  button.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("theme", root.dataset.theme);
+    show();
+  });
+  show();
+}"""
+
 OPEN_TARGET = """<script>
 function openTarget() {
   const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
@@ -283,21 +298,21 @@ def render_document() -> str:
         "<!doctype html><html lang=en><head><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width, initial-scale=1'>"
         "<title>civicpatch roster updates</title>"
-        "<script>document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches"
-        " ? 'dark' : 'light';</script>"
+        f"<script>{THEME_FIRST_PAINT}</script>"
         f"{links}<style>{STYLE}{DOCUMENT_STYLE}</style>{OPEN_TARGET}</head><body><main class='sim document'>"
+        "<button type=button class=theme-toggle aria-pressed=false>Dark mode</button>"
         "<h1 id=top>civicpatch roster updates</h1>"
         f"<p class=meta>Working document, last updated {DATE}. Open for comment.</p>"
         "<p>Part I is everything you need to send us updates. Part II explains what we do with them; open "
         "any section to read it.</p>"
         "<h2 id=contents>Contents</h2>"
-        f"<p><b><a href=#part-one>Part I. Sending updates</a></b></p><ol class=toc-list>{toc_one}</ol>"
-        f"<p><b><a href=#part-two>Part II. How we use updates</a></b></p><ol class=toc-list>{toc_two}</ol>"
-        f"<h2 id=part-one class=part>Part I. Sending updates</h2>{body_one}"
-        "<h2 id=part-two class=part>Part II. How we use updates</h2>"
+        f"<p><b><a href=#part-one>Part I. For publishers: sending updatings</a></b></p><ol class=toc-list>{toc_one}</ol>"
+        f"<p><b><a href=#part-two>Part II. For consumers: how to use (& update scenarios)</a></b></p><ol class=toc-list>{toc_two}</ol>"
+        f"<h2 id=part-one class=part>Part I. For publishers: sending updatings</h2>{body_one}"
+        "<h2 id=part-two class=part>Part II. For consumers: how to use (& update scenarios)</h2>"
         "<p>This part can change without changing what you send. A civicpatch user is a person signed in to "
         f"civicpatch who can edit rosters.</p>{body_two}"
-        "</main><a class=to-top href=#top>Top</a></body></html>"
+        f"</main><a class=to-top href=#top>Top</a><script>{THEME_TOGGLE}</script></body></html>"
     )
 
 

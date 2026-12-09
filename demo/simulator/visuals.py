@@ -91,7 +91,7 @@ def timeline(sent: list[Sent], prefix: str) -> str:
                      f"onclick=\"document.getElementById('{dialog_id}').showModal(); return false\">"
                      f"<title>{html.escape(label)}, click for JSON</title>{shape}</a>")
     parts.append(_axis(sorted({s.day for s in sent}), x, axis_y, left, width))
-    return (f"<svg class=timeline viewBox='0 0 {width} {axis_y + 8}' role=img "
+    return (f"<svg class=timeline viewBox='0 0 {width} {axis_y + 8}' role=group "
             f"aria-label='Timeline of updates sent'>{''.join(parts)}</svg>{''.join(dialogs)}")
 
 
