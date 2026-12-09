@@ -10,7 +10,7 @@ civicpatch or writing them as a feed.
 | `sdks/node/` | The Node SDK (not started) |
 | `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
 | `data/` | Each demo publisher's data, one folder each (not started) |
-| `demo/simulator/` | A model of the update rules, the working document that explains them, and a local fake of `POST /api/v1/updates` |
+| `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of the feeds in `data/` |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
 Each SDK and demo is its own project with its own `mise.toml`, listed in the root's `config_roots`; its
@@ -48,9 +48,10 @@ needs a civicpatch-tools checkout beside this repo for civicpatch.org's CSS and 
    until Ctrl-C, on 127.0.0.1. To listen elsewhere, such as your Tailscale address, set `DEMO_HOST` for one run
    (`DEMO_HOST=<ip> mise run demo`) or for good in `demo/simulator/mise.local.toml`, which git ignores:
    `[env]` then `DEMO_HOST = "{{exec(command='tailscale ip -4')}}"`, and `mise trust` it.
-   The simulator's fake `POST /api/v1/updates` takes an `X-Publisher` header in place of the API key; its
-   state is in memory, so a restart resets it. It worked if both pages load and
-   `curl -s http://<that address>:8766/roster` prints JSON.
+   The simulator's `/feeds` page shows the hosted publishers' feeds in `data/`; **Poll now** reads the
+   files not read yet, as civicpatch's daily poll will. State is in memory, so a restart resets it. It
+   worked if both pages load, and after Poll now `curl -s http://<that address>:8766/roster` no longer
+   lists Bob Ray (Creyton's feed drops him).
 2. Commit `demo/site/` after changing the simulator or `copy/*.md`; `mise run demo` rebuilds it, and so does
    `mise run site` alone.
 

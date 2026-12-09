@@ -1,14 +1,13 @@
 # 3. Submitting updates
 
-Send updates to `POST /api/v1/updates`. Put your API key in a header: it identifies you.
+You publish your updates as files, and we fetch them. Together the files are your feed. Keep your feed in one of two places:
 
-Send one update as `application/cloudevents+json`. Send several as a JSON array, as `application/cloudevents-batch+json`. You can also upload a JSONL file with one update on each line.
+- **With us.** You get a folder, `data/<your name>/`, in our feeds repository on GitHub. You add updates by pull request, and you can change only your own folder. Our browser extension makes the pull request for you: pick the officials on your council page, check what it read, and open it.
+- **On your own site.** Give us the URL of your `datapackage.json`. It must use HTTPS, on a domain you control.
 
-We check each update when it arrives. If one has a problem, we tell you its `id` and what is wrong. We still accept the others.
+We read both the same way.
 
-### Or let us fetch your feed
-
-You can publish your updates as files instead, and we fetch them. Give us the URL of your `datapackage.json`. It must use HTTPS, on a domain you control.
+### Your feed
 
 `datapackage.json` is a [Data Package](https://datapackage.org/standard/data-package/). It describes your feed and lists your files. It needs `name`, `title`, `description`, `homepage`, `contributors` (each with `title`, `email` and `organization`) and one resource named `updates`, with `format: jsonl` and `path` listing your files from oldest to newest. Add `licenses` if others may reuse your data. Without it, we list your feed as "no license stated".
 
@@ -20,13 +19,15 @@ Each file has one update on each line. Three rules keep a feed readable:
 
 Name your files however you like, and write as often as you like. You can later join old files into one, list it in their place, and leave the old files where they are. Updates we have already read count as duplicates.
 
-We fetch your `datapackage.json` once a day. If it hasn't changed, we stop there. Otherwise we fetch only the files we haven't read. A file over our size limit is skipped, and we say so on your status page.
+We fetch your `datapackage.json` once a day, and when someone at civicpatch asks for it sooner. If it hasn't changed, we stop there. Otherwise we fetch only the files we haven't read. A file over our size limit is skipped, and we say so on your status page.
 
-Your feed is public. Anyone can read every update in it, including ones we refused or hold for review.
+We check each update when we read it. If one has a problem, your status page shows its `id` and what is wrong. We still use the others.
+
+Your feed is public. Anyone can read every update in it, including ones we refused or hold for review. That includes the contact in your `datapackage.json`.
 
 ### Your status page
 
-`GET /api/v1/updates/status` lists every update of yours that we refused or held for review, with its `id` and the reason. It covers both ways of sending. Use your API key to read it.
+Your status page lists every update of yours that we refused or held for review, with its `id` and the reason.
 
 An organization roster SHOULD list everyone you know of in that organization. If you only know about some people, send people changes instead.
 

@@ -84,13 +84,13 @@ def _questions(pairs: list[tuple[str, str]]) -> str:
 def _security() -> str:
     return (
         "<ul>"
-        "<li>We can undo any single update. If we revoke a publisher's key, we stop using its "
+        "<li>We can undo any single update. If we stop trusting a publisher, we stop using its "
         "updates right away. Both need someone to notice the problem first.</li>"
-        "<li>Someone with a stolen API key can send updates as you. An update that adds posts we don't have, or "
-        "puts new people beside holders who stay, triggers a review. Anything else is used until we "
-        "undo it.</li>"
-        "<li>A <code>human</code> update skips review. Give that permission only to keys a person "
-        "uses, keep those keys apart from your automated ones, and tell us at once if one leaks.</li>"
+        "<li>Someone who can change your feed (your GitHub account, for a feed with us, or your website) can "
+        "publish updates as you. An update that adds posts we don't have, or puts new people beside holders "
+        "who stay, triggers a review. Anything else is used until we undo it.</li>"
+        "<li>A <code>human</code> update skips review. We allow it only for publishers whose feed people "
+        "write by hand, and you should tell us at once if someone else could have changed your feed.</li>"
         "</ul>"
     )
 
