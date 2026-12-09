@@ -8,13 +8,13 @@ civicpatch or writing them as a feed.
 | `schema/` | The update format as a JSON Schema, generated from the Python models. Every SDK checks against it |
 | `sdks/python/` | The Python SDK, its own uv project |
 | `sdks/node/` | The Node SDK (not started) |
-| `demo/firefox-extension/` | The browser extension that turns a council page into an update (not started) |
-| `demo/data/` | Each demo publisher's data, one folder each (not started) |
+| `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
+| `data/` | Each demo publisher's data, one folder each (not started) |
 | `demo/simulator/` | A model of the update rules, the working document that explains them, and a local fake of `POST /api/v1/updates` |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
 Each SDK and demo is its own project with its own `mise.toml`, listed in the root's `config_roots`; its
-tasks run from the root as `//<folder>:<task>`. Each SDK gets its own publish workflow.
+every command a person runs is a plain task in the root `mise.toml` (`mise run <name>`; `mise tasks` lists them). Each SDK gets its own publish workflow.
 
 ## Development
 
@@ -23,9 +23,6 @@ Needs [mise](https://mise.jdx.dev); it installs uv.
 1. `mise trust` in the root and in each project with a `mise.toml`, then `mise install`.
 2. `mise run check` runs every project's lint, type checks and tests. CI runs the same. It worked if it
    ends with `Finished` and no task failed.
-3. After changing the Python models, `mise run //sdks/python:schema` rewrites `schema/update.v1.json`.
-   A test fails until you do.
-4. `mise run //sdks/python:build` builds the Python package into `dist/python/`.
 
 ## Releasing the Python SDK
 
@@ -48,14 +45,64 @@ Each release:
 needs a civicpatch-tools checkout beside this repo for civicpatch.org's CSS and fonts.
 
 1. `mise run demo` rebuilds `demo/site/`, then serves the site on port 8767 and the simulator on port 8766,
-   until Ctrl-C. It listens on this machine's Tailscale address (`tailscale ip -4`), or on 127.0.0.1 when
-   Tailscale isn't running; `DEMO_HOST=<ip> mise run demo` picks another.
+   until Ctrl-C, on 127.0.0.1. To listen elsewhere, such as your Tailscale address, set `DEMO_HOST` for one run
+   (`DEMO_HOST=<ip> mise run demo`) or for good in `demo/simulator/mise.local.toml`, which git ignores:
+   `[env]` then `DEMO_HOST = "{{exec(command='tailscale ip -4')}}"`, and `mise trust` it.
    The simulator's fake `POST /api/v1/updates` takes an `X-Publisher` header in place of the API key; its
    state is in memory, so a restart resets it. It worked if both pages load and
    `curl -s http://<that address>:8766/roster` prints JSON.
-2. `mise run //demo/simulator:report` prints each scenario and whether the rules do what a person wants.
-3. Commit `demo/site/` after changing the simulator or `copy/*.md`; `mise run demo` rebuilds it, and so does
-   `mise run //demo/simulator:build` alone.
+2. Commit `demo/site/` after changing the simulator or `copy/*.md`; `mise run demo` rebuilds it, and so does
+   `mise run site` alone.
+
+## The browser extension
+
+`demo/firefox-extension/` needs Node, which its `mise.toml` installs. Its `check` type-checks, tests and
+builds it.
+
+To try it in Firefox on your own computer when the code is on another machine (as over Tailscale):
+
+1. On the machine with the code: `mise run extension`. It builds, zips, and serves
+   the zip on port 8769, on `DEMO_HOST` (set as for the demo, else 127.0.0.1). Leave it running.
+2. On your computer, download `http://<that address>:8769/civicpatch-publisher-extension-<version>-firefox.zip`.
+3. In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…**, and pick
+   the zip. It worked if "civicpatch publisher (demo)" is listed and its toolbar button opens a popup.
+4. After a change, run step 1 again, download, and press **Reload**, or remove it and load the new zip.
+   A temporary add-on is gone when Firefox restarts.
+
+The extension publishes by opening a pull request that adds the update to your folder under `data/` in
+a GitHub repo; civicpatch reads the feed once it's merged. People sign in with GitHub from the extension's
+Settings; nobody makes or pastes a token.
+
+Once, by the feeds repo's owner:
+
+1. Make the GitHub App: on GitHub, **Settings → Developer settings → GitHub Apps → New GitHub App**.
+   Name it (e.g. "civicpatch publisher"), homepage the demo site; untick **Webhook → Active**; tick
+   **Enable Device Flow**; **Repository permissions** Contents and Pull requests, both "Read and write";
+   **Where can this GitHub App be installed?** "Only on this account". Create it.
+2. On the App's page, **Install App**, choose the feeds repo only.
+3. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
+   `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
+   flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
+4. For each publisher: the repo's **Settings → Collaborators → Add people**, with write access. A
+   required check keeps each in their own folder (plan step 10, not built yet).
+
+Each person, once: open the extension's **Settings**, fill in every field (your Anthropic API key from the
+Claude Console, your feed's publisher name, website, contact name and email, the repo as `owner/name`,
+your folder, e.g. `creyton`) and **Save**; then **Sign in with GitHub**, allow Firefox to reach
+github.com, open the link it shows, and enter the code. It worked if Settings say "Signed in as
+<your login>". The sign-in lasts 8 hours and renews itself for up to 6 months.
+
+Then on a council page: the extension's button, **Pick officials**, click the block that lists them, and
+follow the review tab: Read with Claude, find the place, Build the update, then **Open the pull request**.
+It worked if it shows the pull request's link, and the pull request adds one `.jsonl` file and
+`data/<folder>/datapackage.json`. Pressing it again says the same update was proposed before.
+
+Live checks, which spend a little on the Anthropic key and open a real pull request (in folder
+`data/live-check/`; close it afterwards; `GITHUB_TOKEN` is any token that can push to the repo, e.g.
+`gh auth token`, used only for this run):
+`ANTHROPIC_API_KEY=<key> GITHUB_TOKEN=<token> GITHUB_REPO=<owner/name> mise run live`.
+Each half runs only when its variables are set (`SIMULATOR_URL` still runs the old send-to-simulator
+check). It worked if no test fails.
 
 ## Publishing the demo site
 
