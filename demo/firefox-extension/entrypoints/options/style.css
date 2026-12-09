@@ -1,11 +1,9 @@
-:root { color-scheme: light dark; font: 100%/1.5 system-ui, sans-serif; }
+@import "../../assets/civicpatch.css";
+
 main { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; }
 .field { margin-block: 1.25rem; }
 label { display: block; font-weight: 600; }
 .show { font-weight: 400; margin-block: 1rem; }
 input[type="password"], input[type="text"], input[type="url"], input[type="email"] { width: 100%; box-sizing: border-box; padding: 0.5rem; font: inherit; }
-.help { margin: 0.25rem 0 0; opacity: 0.85; }
-.error { margin: 0.25rem 0 0; color: #b3261e; font-weight: 600; }
-@media (prefers-color-scheme: dark) { .error { color: #f2b8b5; } }
+.help { margin: 0.25rem 0 0; }
 button { font: inherit; padding: 0.5rem 1.25rem; }
-:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }

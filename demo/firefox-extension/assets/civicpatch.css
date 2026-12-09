@@ -1,0 +1,13 @@
+/* civicpatch.org's look, from the copies the working document ships in demo/site (built from
+   civicpatch-tools' frontend), so the extension and the document stay alike. */
+@import "../../site/css/fonts.css";
+@import "../../site/css/tokens.css";
+@import "../../site/css/elements.css";
+@import "../../site/css/typography.css";
+@import "../../site/css/controls.css";
+
+body { background: var(--bg); color: var(--text-default); font-family: var(--font-sans); }
+.help { color: var(--text-muted); }
+.problem, .error { color: var(--error); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,6 +1,9 @@
+import { followSystemTheme } from "@/lib/theme";
 import { browser } from "wxt/browser";
 import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
+
+followSystemTheme(document);
 
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
 const missing = Object.keys(problems(await loadSettings())).length;
