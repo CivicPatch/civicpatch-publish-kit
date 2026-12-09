@@ -58,7 +58,8 @@ export function problems(settings: Settings): Partial<Record<keyof Settings, Set
     publisherName: null,
     contactName: null,
     contactEmail: [(v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "not-an-email"],
-    githubRepo: [(v) => REPO.test(v), "not-a-repo"],
+    // `.` and `..` pass the pattern but would rewrite the API path (security review 2026-12-08, E7).
+    githubRepo: [(v) => REPO.test(v) && !v.split("/").some((part) => part === "." || part === ".."), "not-a-repo"],
     folder: [(v) => FOLDER.test(v), "not-a-folder-name"],
   };
   const found: Partial<Record<keyof Settings, SettingProblem>> = {};

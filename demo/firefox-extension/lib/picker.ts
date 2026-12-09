@@ -6,7 +6,13 @@
 
 const Z = "2147483647";
 
-export function startPicker(doc: Document): Promise<Element | null> {
+/**
+ * Only the person's own input counts: a page script can dispatch clicks and keys too, and would otherwise pick
+ * for them (security review 2026-12-08, E2). Tests pass their own test, since their events are synthetic.
+ */
+export type RealEvent = (event: Event) => boolean;
+
+export function startPicker(doc: Document, real: RealEvent = (event) => event.isTrusted): Promise<Element | null> {
   return new Promise((resolve) => {
     const outline = doc.createElement("div");
     Object.assign(outline.style, {
@@ -35,14 +41,17 @@ export function startPicker(doc: Document): Promise<Element | null> {
     const ours = (target: EventTarget | null): boolean => target === outline || target === banner;
 
     const onOver = (event: MouseEvent): void => {
+      if (!real(event)) return;
       if (event.target instanceof Element && !ours(event.target)) show(event.target);
     };
     const onClick = (event: MouseEvent): void => {
+      if (!real(event)) return;
       event.preventDefault();
       event.stopPropagation();
       finish(event.target instanceof Element && !ours(event.target) ? event.target : current);
     };
     const onKey = (event: KeyboardEvent): void => {
+      if (!real(event)) return;
       const moves: Record<string, () => Element | null> = {
         ArrowUp: () => (current.parentElement && current !== doc.body ? current.parentElement : null),
         ArrowDown: () => current.firstElementChild,

@@ -19,3 +19,6 @@ th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-b
 @media (prefers-color-scheme: dark) { .problem { color: #f2b8b5; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+
+/* Links are shown as text, whole, so the person can read where they go. */
+#records td:nth-child(6) { white-space: pre-line; overflow-wrap: anywhere; font-size: 0.875em; }

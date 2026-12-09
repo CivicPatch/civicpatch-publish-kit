@@ -37,6 +37,11 @@ describe("problems", () => {
     });
   });
 
+  it("refuses . and .. as a repo's owner or name", () => {
+    expect(problems({ ...good, githubRepo: "CivicPatch/.." }).githubRepo).toBe("not-a-repo");
+    expect(problems({ ...good, githubRepo: "../x" }).githubRepo).toBe("not-a-repo");
+  });
+
   it("finds nothing wrong with plausible settings", () => {
     expect(problems(good)).toEqual({});
   });
