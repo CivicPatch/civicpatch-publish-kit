@@ -1,0 +1,47 @@
+[tools]
+node = "24"
+
+[tasks.install]
+run = "npm ci"
+# Skipped while node_modules matches the lockfile: npm ci wipes node_modules first, so two runs at once break.
+sources = ["package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+description = "Install the extension's packages from package-lock.json"
+
+[tasks.build]
+depends = ["install"]
+run = "npx wxt build -b firefox"
+description = "Build the Firefox extension into .output/firefox-mv3"
+
+[tasks.zip]
+depends = ["install"]
+run = "npx wxt zip -b firefox"
+description = "Build the Firefox extension and zip it into .output/, for loading on another machine"
+
+[tasks.share]
+depends = ["zip"]
+# A copy in .share/, since every build clears .output/ and would pull the zip from under the server.
+run = [
+  "rm -rf .share && mkdir .share && cp .output/*-firefox.zip .share/",
+  "python3 -m http.server 8769 --bind ${DEMO_HOST:-127.0.0.1} --directory .share",
+]
+description = "Zip the extension and serve the zip on :8769 (DEMO_HOST, as for the demo), to download from your own computer"
+
+[tasks.live]
+depends = ["install"]
+run = "npx vitest run tests/live.test.ts"
+description = "Live checks: SIMULATOR_URL=<simulator>/api/v1/updates sends to it; ANTHROPIC_API_KEY runs Claude on two saved council pages"
+
+[tasks.typecheck]
+depends = ["install"]
+run = "npx wxt prepare && npx tsc --noEmit"
+description = "Type-check the extension, strict"
+
+[tasks.test]
+depends = ["install"]
+run = "npx vitest run --passWithNoTests --exclude tests/live.test.ts"
+description = "Run the extension's tests"
+
+[tasks.check]
+depends = ["typecheck", "test", "build"]
+description = "Type-check, test and build the extension"

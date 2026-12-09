@@ -1,0 +1,23 @@
+{
+  "name": "civicpatch-publisher-extension",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Demo: turn a council page into a civicpatch roster update.",
+  "type": "module",
+  "scripts": {
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@types/turndown": "^5.0.6",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wxt": "0.21.5"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@cfworker/json-schema": "^4.1.8",
+    "turndown": "7.2.5",
+    "zod": "^4.6.7"
+  }
+}

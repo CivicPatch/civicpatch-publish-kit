@@ -1,0 +1,21 @@
+:root { color-scheme: light dark; font: 100%/1.6 system-ui, sans-serif; }
+main { max-width: 56rem; margin: 2rem auto 4rem; padding: 0 1rem; }
+section { margin-top: 2.5rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 6px; font-size: 0.9375rem; max-height: 50vh; overflow: auto; }
+label { display: block; font-weight: 600; margin-top: 1rem; }
+label.check { font-weight: 400; }
+input[type="text"], input[type="search"] { width: 100%; max-width: 32rem; box-sizing: border-box; padding: 0.45rem; font: inherit; }
+form.inline button { margin-top: 0.5rem; }
+fieldset { margin-top: 1rem; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 6px; }
+fieldset label { font-weight: 400; margin-top: 0.4rem; }
+button { font: inherit; padding: 0.45rem 1.1rem; }
+.actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.help { opacity: 0.85; margin-top: 0.25rem; }
+table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+caption { text-align: left; font-weight: 600; padding-bottom: 0.5rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.problem { color: #b3261e; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .problem { color: #f2b8b5; } }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }

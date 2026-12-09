@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="manifest.open_in_tab" content="true" />
+    <title>civicpatch publisher settings</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Settings</h1>
+      <p>These stay in this browser, in the extension's own storage. The Anthropic key is sent only to Anthropic,
+        and your GitHub sign-in only to GitHub.</p>
+      <form id="settings" novalidate>
+        <div class="field">
+          <label for="anthropicKey">Anthropic API key</label>
+          <input id="anthropicKey" type="password" spellcheck="false" autocomplete="off" aria-describedby="anthropicKey-help anthropicKey-error" />
+          <p id="anthropicKey-help" class="help">From the Claude Console, under API keys. It starts with <code>sk-ant-</code>.</p>
+          <p id="anthropicKey-error" class="error" role="status"></p>
+        </div>
+        <h2>Your feed</h2>
+        <div class="field">
+          <label for="publisherName">Publisher name</label>
+          <input id="publisherName" type="text" spellcheck="false" autocomplete="organization" aria-describedby="publisherName-help publisherName-error" />
+          <p id="publisherName-help" class="help">Who publishes the feed, e.g. <code>City of Creyton</code>. It becomes the feed's title.</p>
+          <p id="publisherName-error" class="error" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="website">Your website</label>
+          <input id="website" type="url" spellcheck="false" autocomplete="url" aria-describedby="website-help website-error" />
+          <p id="website-help" class="help">Shown by civicpatch as where the data came from, e.g. <code>https://example.org</code>.</p>
+          <p id="website-error" class="error" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="contactName">Contact name</label>
+          <input id="contactName" type="text" spellcheck="false" autocomplete="name" aria-describedby="contactName-help contactName-error" />
+          <p id="contactName-help" class="help">Who civicpatch can ask about the feed.</p>
+          <p id="contactName-error" class="error" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="contactEmail">Contact email</label>
+          <input id="contactEmail" type="email" spellcheck="false" autocomplete="email" aria-describedby="contactEmail-help contactEmail-error" />
+          <p id="contactEmail-help" class="help">Listed in the feed, which is public.</p>
+          <p id="contactEmail-error" class="error" role="status"></p>
+        </div>
+        <h2>GitHub</h2>
+        <div class="field">
+          <label for="githubRepo">Repository</label>
+          <input id="githubRepo" type="text" spellcheck="false" aria-describedby="githubRepo-help githubRepo-error" />
+          <p id="githubRepo-help" class="help">Where the feeds live, as <code>owner/name</code>.</p>
+          <p id="githubRepo-error" class="error" role="status"></p>
+        </div>
+        <div class="field">
+          <label for="folder">Your folder</label>
+          <input id="folder" type="text" spellcheck="false" aria-describedby="folder-help folder-error" />
+          <p id="folder-help" class="help">Your feed's folder under <code>data/</code>: lowercase letters, digits, <code>.</code>, <code>-</code> or <code>_</code>, e.g. <code>creyton</code>.</p>
+          <p id="folder-error" class="error" role="status"></p>
+        </div>
+        <label class="show"><input id="show" type="checkbox" /> Show keys</label>
+        <button type="submit">Save</button>
+        <p id="saved" role="status"></p>
+      </form>
+      <section aria-labelledby="signin-heading">
+        <h2 id="signin-heading">Sign in with GitHub</h2>
+        <p class="help">Pull requests are opened as you. You need write access to the repository above: ask its
+          owner to invite you.</p>
+        <p id="signin-status" role="status"></p>
+        <p id="signin-code" hidden>Go to <a id="signin-link" target="_blank" rel="noopener"></a> and enter
+          <strong><code id="signin-user-code"></code></strong>. This page notices when you've approved it.</p>
+        <button id="signin" type="button">Sign in with GitHub</button>
+        <button id="signout" type="button" hidden>Sign out</button>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

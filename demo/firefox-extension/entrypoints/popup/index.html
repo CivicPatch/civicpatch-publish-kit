@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>civicpatch publisher</title>
+    <style>
+      :root { color-scheme: light dark; font: 100%/1.5 system-ui, sans-serif; }
+      main { min-width: 18rem; padding: 0.75rem 1rem; }
+      h1 { font-size: 1.125rem; margin: 0 0 0.5rem; }
+      .actions { display: flex; gap: 0.5rem; }
+      button { font: inherit; padding: 0.35rem 0.9rem; }
+      :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>civicpatch publisher</h1>
+      <p id="status" role="status">Checking your keys…</p>
+      <div class="actions">
+        <button id="pick" type="button">Pick officials</button>
+        <button id="open-settings" type="button">Settings</button>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
