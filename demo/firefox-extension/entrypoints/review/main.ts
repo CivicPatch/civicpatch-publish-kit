@@ -1,3 +1,4 @@
+import { followSystemTheme } from "@/lib/theme";
 import { browser } from "wxt/browser";
 import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, searchPlaces } from "@/lib/civicpatch";
@@ -12,6 +13,8 @@ import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
 import { buildRoster, type OrganizationRoster } from "@/lib/update";
 import { checkUpdate } from "@/lib/validate";
+
+followSystemTheme(document);
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 const say = (selector: string, text: string, problem = false): void => {

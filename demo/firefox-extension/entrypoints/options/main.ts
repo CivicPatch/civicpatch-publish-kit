@@ -1,7 +1,10 @@
+import { followSystemTheme } from "@/lib/theme";
 import { FIELDS, parseSettings, problems, type SettingProblem, type Settings } from "@/lib/settings";
 import { loadSettings, saveSettings } from "@/lib/settings-store";
 import { GITHUB_APP_CLIENT_ID } from "@/lib/github-app";
 import { allowGitHubSignIn, githubToken, signedInAs, signOut, startSignIn, waitForApproval } from "@/lib/github-signin";
+
+followSystemTheme(document);
 
 const MESSAGES: Record<SettingProblem, string> = {
   missing: "Needed before the extension can propose an update.",
