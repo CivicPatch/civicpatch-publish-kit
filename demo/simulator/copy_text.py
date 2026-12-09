@@ -22,6 +22,8 @@ def _section(path: Path) -> tuple[str, str, str]:
     title, _, body = path.read_text().partition("\n")
     rendered = markdown.markdown(body, extensions=["tables", "def_list", "fenced_code"])
     rendered = _label_examples(rendered.replace("<table>", "<table class=spec>"))
+    # Code blocks scroll sideways, so each takes focus for keyboard scrolling.
+    rendered = rendered.replace("<pre>", "<pre tabindex=0>")
     return path.stem.split("-", 1)[1], title.removeprefix("# ").strip(), rendered
 
 
