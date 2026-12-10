@@ -75,22 +75,24 @@ only give us a link per state. It opens a pull request that adds the update to a
 an `open-data-<state>` repo on GitHub (e.g. `open-data-wa`); civicpatch reads the feed once it's merged.
 You sign in with GitHub from the extension's Settings; nobody makes or pastes a token.
 
-Once, by whoever owns the state repos:
+Once, by a civicpatch org owner:
 
-1. For each state, make a public repo named `open-data-<state>` holding only a `data/` folder (a
-   `data/.gitkeep` will do): no workflows that publish, no secrets. It worked if GitHub shows the repo
-   with `data/` in it.
-2. Make the GitHub App: on GitHub, **Settings → Developer settings → GitHub Apps → New GitHub App**.
+1. The state repos come from Terraform in cp-infrastructure (its README, "The open-data repos"). It
+   worked if `github.com/civicpatch/open-data-<state>` exists with `data/` in it.
+2. Make the GitHub App under the org, not your own account: **github.com/organizations/civicpatch/settings/apps
+   → New GitHub App**.
    Name it (e.g. "civicpatch publisher"), homepage the demo site; untick **Webhook → Active**; tick
    **Enable Device Flow**; **Repository permissions** Contents and Pull requests, both "Read and write";
    **Where can this GitHub App be installed?** "Only on this account". Create it.
-3. On the App's page, **Install App**, choose **Only select repositories** and pick the `open-data-<state>`
-   repos. Add each new state's repo here too.
+3. On the App's page, **Install App** on civicpatch, **Only select repositories**, and pick one state
+   repo. Put the installation's ID (the number ending its settings URL) in
+   `local.publisher_app_installation_id` in cp-infrastructure's `github/open_data.tf` and apply there;
+   Terraform then keeps every state repo on the installation.
 4. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
    `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
    flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
-5. For each of us who uses the extension: the state repo's **Settings → Collaborators → Add people**, with
-   write access. Publishers never get access.
+5. For each of us who uses the extension, besides org admins: their GitHub login in
+   `local.open_data_writers` in the same file, then apply. Publishers never get access.
 
 Each person, once: open the extension's **Settings**, fill in every field (your Anthropic API key from the
 Claude Console, your feed's publisher name, website, contact name and email, your state's repo as `owner/open-data-<state>`,
