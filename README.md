@@ -70,9 +70,10 @@ To try it in Firefox on your own computer when the code is on another machine (a
 4. After a change, run step 1 again, download, and press **Reload**, or remove it and load the new zip.
    A temporary add-on is gone when Firefox restarts.
 
-The extension publishes by opening a pull request that adds the update to your folder under `data/` in
-your state's `open-data-<state>` repo on GitHub (e.g. `open-data-wa`); civicpatch reads the feed once it's merged. People sign in with GitHub from the extension's
-Settings; nobody makes or pastes a token.
+The extension is a demo of how an update gets made, for us (you and Creyton), not for publishers, who
+only give us a link per state. It opens a pull request that adds the update to a folder under `data/` in
+an `open-data-<state>` repo on GitHub (e.g. `open-data-wa`); civicpatch reads the feed once it's merged.
+You sign in with GitHub from the extension's Settings; nobody makes or pastes a token.
 
 Once, by whoever owns the state repos:
 
@@ -88,8 +89,8 @@ Once, by whoever owns the state repos:
 4. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
    `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
    flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
-5. For each publisher: their state repo's **Settings → Collaborators → Add people**, with write access. A
-   required check keeps each in their own folder (plan step 10, not built yet).
+5. For each of us who uses the extension: the state repo's **Settings → Collaborators → Add people**, with
+   write access. Publishers never get access.
 
 Each person, once: open the extension's **Settings**, fill in every field (your Anthropic API key from the
 Claude Console, your feed's publisher name, website, contact name and email, your state's repo as `owner/open-data-<state>`,

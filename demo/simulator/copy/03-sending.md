@@ -1,11 +1,11 @@
 # 3. Submitting updates
 
-You publish your updates as files, and we fetch them. Together the files are your feed. Keep your feed in one of two places:
+You publish your files wherever you like, and tell us where they are for each state. We fetch them from there. Links must use HTTPS.
 
-- **With us.** You get a folder, `data/<your name>/`, in our open-data repository for your state on GitHub. You add updates by pull request, and you can change only your own folder. Our browser extension makes the pull request for you: pick the officials on your council page, check what it read, and open it.
-- **On your own site.** Give us the URL of your `datapackage.json`. It must use HTTPS, on a domain you control.
+- **In our format.** Give us the URL of your `datapackage.json`, which our SDK writes for you, or of a single JSONL file you replace each time. We read it as it is.
+- **In your own format.** Give us the link: a spreadsheet, a CSV, a file on your site. We add an adapter that turns it into our format, and keep what it produces in our open-data repository for your state on GitHub, so you can see exactly what we read.
 
-We read both the same way.
+Together your files are your feed.
 
 ### Your feed
 
