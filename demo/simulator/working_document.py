@@ -83,7 +83,7 @@ def _security() -> str:
         "<ul>"
         "<li>We can undo any single update. If we stop trusting a publisher, we stop using its "
         "updates right away. Both need someone to notice the problem first.</li>"
-        "<li>Someone who can change your feed (your GitHub account, for a feed with us, or your website) can "
+        "<li>Someone who can change your feed (wherever your files are: your website, a bucket, a shared drive) can "
         "publish updates as you. An update that adds posts we don't have, or puts new people beside holders "
         "who stay, triggers a review. Anything else is used until we undo it.</li>"
         "<li>A <code>human</code> update skips review. We allow it only for publishers whose feed people "

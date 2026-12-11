@@ -30,7 +30,7 @@ description = "Zip the extension and serve the zip on :8769 (DEMO_HOST, as for t
 [tasks.live]
 depends = ["install"]
 run = "npx vitest run tests/live.test.ts"
-description = "Live checks: ANTHROPIC_API_KEY runs Claude on two saved council pages; GITHUB_TOKEN and GITHUB_REPO open a real pull request"
+description = "Live check: with ANTHROPIC_API_KEY set, Claude reads two saved council pages"
 
 [tasks.typecheck]
 depends = ["install"]

@@ -10,8 +10,7 @@
   <body>
     <main>
       <h1>Settings</h1>
-      <p>These stay in this browser, in the extension's own storage. The Anthropic key is sent only to Anthropic,
-        and your GitHub sign-in only to GitHub.</p>
+      <p>These stay in this browser, in the extension's own storage. The Anthropic key is sent only to Anthropic.</p>
       <form id="settings" novalidate>
         <div class="field">
           <label for="anthropicKey">Anthropic API key</label>
@@ -44,33 +43,16 @@
           <p id="contactEmail-help" class="help">Listed in the feed, which is public.</p>
           <p id="contactEmail-error" class="error" role="status"></p>
         </div>
-        <h2>GitHub</h2>
-        <div class="field">
-          <label for="githubRepo">Repository</label>
-          <input id="githubRepo" type="text" spellcheck="false" aria-describedby="githubRepo-help githubRepo-error" />
-          <p id="githubRepo-help" class="help">Your state's repository, as <code>owner/name</code>, e.g. <code>owner/open-data-wa</code>.</p>
-          <p id="githubRepo-error" class="error" role="status"></p>
-        </div>
         <div class="field">
           <label for="folder">Your folder</label>
           <input id="folder" type="text" spellcheck="false" aria-describedby="folder-help folder-error" />
-          <p id="folder-help" class="help">Your feed's folder under <code>data/</code>: lowercase letters, digits, <code>.</code>, <code>-</code> or <code>_</code>, e.g. <code>creyton</code>.</p>
+          <p id="folder-help" class="help">Your feed's folder, inside <code>civicpatch-feed</code> in your downloads folder: lowercase letters, digits, <code>.</code>, <code>-</code> or <code>_</code>, e.g. <code>creyton</code>.</p>
           <p id="folder-error" class="error" role="status"></p>
         </div>
         <label class="show"><input id="show" type="checkbox" /> Show keys</label>
         <button type="submit">Save</button>
         <p id="saved" role="status"></p>
       </form>
-      <section aria-labelledby="signin-heading">
-        <h2 id="signin-heading">Sign in with GitHub</h2>
-        <p class="help">Pull requests are opened as you. You need write access to the repository above: ask its
-          owner to invite you.</p>
-        <p id="signin-status" role="status"></p>
-        <p id="signin-code" hidden>Go to <a id="signin-link" target="_blank" rel="noopener"></a> and enter
-          <strong><code id="signin-user-code"></code></strong>. This page notices when you've approved it.</p>
-        <button id="signin" type="button">Sign in with GitHub</button>
-        <button id="signout" type="button" hidden>Sign out</button>
-      </section>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

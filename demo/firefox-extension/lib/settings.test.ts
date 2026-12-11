@@ -7,7 +7,6 @@ const good: Settings = {
   publisherName: "City of Creyton",
   contactName: "Ada Clerk",
   contactEmail: "clerk@example.org",
-  githubRepo: "CivicPatch/civicpatch-publish-kit",
   folder: "creyton",
 };
 
@@ -30,16 +29,16 @@ describe("problems", () => {
   it("flags values of the wrong shape", () => {
     expect(problems({
       ...good, anthropicKey: "sk-proj-abc", website: "example.org", contactEmail: "clerk",
-      githubRepo: "civicpatch-publish-kit", folder: "Creyton City",
+      folder: "Creyton City",
     })).toEqual({
       anthropicKey: "not-an-anthropic-key", website: "not-a-web-address", contactEmail: "not-an-email",
-      githubRepo: "not-a-repo", folder: "not-a-folder-name",
+      folder: "not-a-folder-name",
     });
   });
 
-  it("refuses . and .. as a repo's owner or name", () => {
-    expect(problems({ ...good, githubRepo: "CivicPatch/.." }).githubRepo).toBe("not-a-repo");
-    expect(problems({ ...good, githubRepo: "../x" }).githubRepo).toBe("not-a-repo");
+  it("refuses folder names that would leave the feed folder", () => {
+    expect(problems({ ...good, folder: ".." }).folder).toBe("not-a-folder-name");
+    expect(problems({ ...good, folder: "a/b" }).folder).toBe("not-a-folder-name");
   });
 
   it("finds nothing wrong with plausible settings", () => {

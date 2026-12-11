@@ -1,4 +1,4 @@
-/** A feed and a roster shared by the feed and propose tests. */
+/** A feed and a roster for the feed tests. */
 import type { FeedSettings } from "../lib/feed";
 import type { OrganizationRoster } from "../lib/update";
 
