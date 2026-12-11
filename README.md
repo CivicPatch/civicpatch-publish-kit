@@ -70,46 +70,37 @@ To try it in Firefox on your own computer when the code is on another machine (a
 4. After a change, run step 1 again, download, and press **Reload**, or remove it and load the new zip.
    A temporary add-on is gone when Firefox restarts.
 
-The extension is a demo of how an update gets made, for us (you and Creyton), not for publishers, who
-only give us a link per state. It opens a pull request that adds the update to a folder under `data/` in
-an `open-data-<state>` repo on GitHub (e.g. `open-data-wa`); civicpatch reads the feed once it's merged.
-You sign in with GitHub from the extension's Settings; nobody makes or pastes a token.
+The extension is a demo of how a publisher could make their feed by hand. It saves each update into your
+downloads folder, in `civicpatch-feed/<folder>/`, and keeps that folder's `datapackage.json` listing it;
+you put the folder online, and whoever fetches the feed (civicpatch, or the simulator) reads it there.
 
-Once, by a civicpatch org owner:
+Once, in Firefox:
 
-1. The state repos come from Terraform in cp-infrastructure (its README, "The open-data repos"). It
-   worked if `github.com/civicpatch/open-data-<state>` exists with `data/` in it.
-2. Make the GitHub App under the org, not your own account: **github.com/organizations/civicpatch/settings/apps
-   → New GitHub App**.
-   Name it (e.g. "civicpatch publisher"), homepage the demo site; untick **Webhook → Active**; tick
-   **Enable Device Flow**; **Repository permissions** Contents and Pull requests, both "Read and write";
-   **Where can this GitHub App be installed?** "Only on this account". Create it.
-3. On the App's page, **Install App** on civicpatch, **Only select repositories**, and pick one state
-   repo. Put the installation's ID (the number ending its settings URL) in
-   `local.publisher_app_installation_id` in cp-infrastructure's `github/open_data.tf` and apply there;
-   Terraform then keeps every state repo on the installation.
-4. Copy the App's **Client ID** (not the App ID) into `GITHUB_APP_CLIENT_ID` in
-   `demo/firefox-extension/lib/github-app.ts`, commit, and `mise run extension`. It isn't secret: device
-   flow uses no client secret. It worked if Settings show a **Sign in with GitHub** button that isn't greyed out.
-5. For each of us who uses the extension, besides org admins: their GitHub login in
-   `local.open_data_writers` in the same file, then apply. Publishers never get access.
-
-Each person, once: open the extension's **Settings**, fill in every field (your Anthropic API key from the
-Claude Console, your feed's publisher name, website, contact name and email, your state's repo as `owner/open-data-<state>`,
-your folder, e.g. `creyton`) and **Save**; then **Sign in with GitHub**, allow Firefox to reach
-github.com, open the link it shows, and enter the code. It worked if Settings say "Signed in as
-<your login>". The sign-in lasts 8 hours and renews itself for up to 6 months.
+1. In `about:config`, set `extensions.webextensions.keepStorageOnUninstall` to `true`. A temporary add-on
+   is removed when Firefox quits, and without this its settings and the feed's file list go with it; the
+   next save would then write a `datapackage.json` that has forgotten your earlier files. It worked if,
+   after restarting Firefox and loading the zip again, Settings still show what you saved.
+2. Open the extension's **Settings**, fill in every field (your Anthropic API key from the Claude
+   Console, your feed's publisher name, website, contact name and email, and your folder, e.g.
+   `creyton`) and **Save**. It worked if no field shows a problem.
 
 Then on a council page: the extension's button, **Pick officials**, click the block that lists them, and
-follow the review tab: Read with Claude, find the place, Build the update, then **Open the pull request**.
-It worked if it shows the pull request's link, and the pull request adds one `.jsonl` file and
-`data/<folder>/datapackage.json`. Pressing it again says the same update was proposed before.
+follow the review tab: Read with Claude, find the place, Build the update, then **Save to my feed**. It
+worked if it says "Saved as civicpatch-feed/<folder>/…", and that folder in your downloads holds the
+`.jsonl` file and a `datapackage.json` listing it. Saving the same update again says it's already in
+your feed. The extension's list is the record: deleting files from the folder by hand doesn't take them
+off it.
 
-Live checks, which spend a little on the Anthropic key and open a real pull request (in folder
-`data/live-check/`; close it afterwards; `GITHUB_TOKEN` is any token that can push to the repo, e.g.
-`gh auth token`, used only for this run):
-`ANTHROPIC_API_KEY=<key> GITHUB_TOKEN=<token> GITHUB_REPO=<owner/name> mise run live`.
-Each half runs only when its variables are set. It worked if no test fails.
+To put the feed online with Tailscale Funnel (Funnel turned on for your tailnet in its admin console):
+
+1. `tailscale funnel --bg ~/Downloads/civicpatch-feed` (the full path, if your downloads folder is
+   elsewhere). It prints the public `https://<machine>.<tailnet>.ts.net/` address.
+2. It worked if `https://<machine>.<tailnet>.ts.net/<folder>/datapackage.json` opens from a phone off
+   your network. That address is the feed's link.
+3. `tailscale funnel reset` takes it offline.
+
+Live check, which spends a little on the Anthropic key: `ANTHROPIC_API_KEY=<key> mise run live`. It
+worked if no test fails.
 
 ## Publishing the demo site
 

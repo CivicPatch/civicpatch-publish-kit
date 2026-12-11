@@ -3,12 +3,11 @@ import { browser } from "wxt/browser";
 import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, searchPlaces } from "@/lib/civicpatch";
 import { toRecords, type UpdateRecord } from "@/lib/extract";
-import { githubSender } from "@/lib/github";
-import { githubToken } from "@/lib/github-signin";
 import { toMarkdown } from "@/lib/markdown";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromOrganization, type Place } from "@/lib/places";
-import { propose } from "@/lib/propose";
+import { feedPath } from "@/lib/feed";
+import { saveToFeed } from "@/lib/save-feed";
 import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
 import { buildRoster, type OrganizationRoster } from "@/lib/update";
@@ -131,38 +130,26 @@ $("#build").addEventListener("click", async () => {
     return say("#build-status", `It doesn't pass civicpatch's schema: ${found.join("; ")}`, true);
   }
   say("#build-status", "It passes civicpatch's schema.");
-  $("#repo").textContent = settings.githubRepo;
-  $("#folder").textContent = `data/${settings.folder}/`;
+  $("#folder").textContent = feedPath(settings.folder, "");
   $("#send-section").hidden = false;
 });
 
-$("#propose").addEventListener("click", async () => {
+$("#save").addEventListener("click", async () => {
   if (update === null) return;
   const settings = await loadSettings();
   const found = problems(settings);
-  const missing = (["githubRepo", "folder", "publisherName", "contactName", "contactEmail"] as const).filter((f) => found[f]);
-  if (missing.length > 0) return say("#send-status", "Fill in the feed and repository settings first.", true);
-  const token = await githubToken();
-  if (token === null) return say("#send-status", "Sign in with GitHub in Settings first.", true);
-  $<HTMLButtonElement>("#propose").disabled = true;
-  say("#send-status", "Opening the pull request…");
+  const missing = (["folder", "publisherName", "contactName", "contactEmail"] as const).filter((f) => found[f]);
+  if (missing.length > 0) return say("#send-status", "Fill in your feed's settings first.", true);
+  $<HTMLButtonElement>("#save").disabled = true;
+  say("#send-status", "Saving…");
   try {
-    const outcome = await propose(githubSender(token), { repo: settings.githubRepo, feed: settings, update });
-    const link = (url: string) => Object.assign(document.createElement("a"), { href: url, textContent: url, target: "_blank" });
-    if (outcome.kind === "opened") {
-      say("#send-status", "Opened: ");
-      $("#send-status").append(link(outcome.url));
-    } else if (outcome.kind === "already-proposed") {
-      say("#send-status", "This same update was proposed before" + (outcome.url ? ": " : "."));
-      if (outcome.url) $("#send-status").append(link(outcome.url));
-    } else if (outcome.kind === "already-in-feed") {
-      say("#send-status", `This update is already in the feed, as ${outcome.file}.`);
-    } else {
-      say("#send-status", `GitHub refused ${outcome.step}${outcome.status ? ` (${outcome.status})` : ""}: ${outcome.message}`, true);
-    }
+    const outcome = await saveToFeed(settings, update);
+    if (outcome.kind === "add") say("#send-status", `Saved as ${feedPath(settings.folder, outcome.file)}, and listed in its datapackage.json.`);
+    else if (outcome.kind === "already-listed") say("#send-status", `This update is already in your feed, as ${outcome.file}.`);
+    else say("#send-status", `Nothing saved: the feed's stored datapackage.json can't be added to (${outcome.reason}).`, true);
   } catch (error) {
-    say("#send-status", `Couldn't reach GitHub: ${(error as Error).message}`, true);
+    say("#send-status", `Couldn't save it: ${(error as Error).message}`, true);
   } finally {
-    $<HTMLButtonElement>("#propose").disabled = false;
+    $<HTMLButtonElement>("#save").disabled = false;
   }
 });

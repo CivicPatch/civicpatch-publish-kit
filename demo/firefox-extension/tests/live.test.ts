@@ -1,10 +1,8 @@
-// Live checks, run only when their variables are set: `mise run //demo/firefox-extension:live`.
+// Live checks, run only when ANTHROPIC_API_KEY is set: `mise run live`.
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extract } from "../lib/claude";
-import { githubSender } from "../lib/github";
-import { propose } from "../lib/propose";
 import { toRecords } from "../lib/extract";
 import { toMarkdown } from "../lib/markdown";
 import { snapshot } from "../lib/snapshot";
@@ -12,8 +10,6 @@ import { buildRoster } from "../lib/update";
 import { checkUpdate } from "../lib/validate";
 
 const ANTHROPIC = process.env.ANTHROPIC_API_KEY;
-const GITHUB_TOKEN = process.env.GITHUB_TOKEN; // a fine-grained token for GITHUB_REPO alone
-const GITHUB_REPO = process.env.GITHUB_REPO; // owner/name; the check opens a real pull request there
 
 const yakima = {
   source: "https://example.org",
@@ -26,20 +22,6 @@ const yakima = {
   agent: { type: "bot" as const, model: "claude-opus-5-5" },
   time: new Date(),
 };
-
-describe.skipIf(!GITHUB_TOKEN || !GITHUB_REPO)("proposing on GitHub", () => {
-  it("opens a pull request, then finds it when the same update is proposed again", async () => {
-    const update = await buildRoster({ ...yakima, records: [...yakima.records, { name: `Test ${Date.now()}`, label: "Council Member", source_url: "u" }] });
-    const input = {
-      repo: GITHUB_REPO!, update,
-      feed: { folder: "live-check", publisherName: "Live check", website: "https://example.org", contactName: "Live check", contactEmail: "check@example.org" },
-    };
-    const send = githubSender(GITHUB_TOKEN!);
-    const opened = await propose(send, input);
-    expect(opened.kind, JSON.stringify(opened)).toBe("opened");
-    expect(await propose(send, input)).toEqual({ kind: "already-proposed", url: (opened as { url: string }).url });
-  }, 60_000);
-});
 
 function smallestHolding(doc: Document, names: string[]): Element {
   let best: Element | null = null;

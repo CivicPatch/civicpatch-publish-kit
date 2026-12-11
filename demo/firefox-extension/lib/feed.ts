@@ -1,11 +1,20 @@
 /**
- * A publisher's feed, as the working document's "Or let us fetch your feed" defines it: a `datapackage.json`
- * whose `updates` resource lists JSONL files oldest first, and a new file for each new batch of updates.
+ * A publisher's feed, as the working document's section 3 defines it: a `datapackage.json` whose `updates`
+ * resource lists JSONL files oldest first, and a new file for each new batch of updates. The extension writes
+ * it into the person's downloads, under `FEED_FOLDER`, for them to serve (lib/save-feed.ts).
  */
 import type { Settings } from "./settings";
 import type { OrganizationRoster } from "./update";
 
 export const DATAPACKAGE = "datapackage.json";
+
+/** The feed's folder inside the person's downloads folder; each publisher folder sits under it. */
+export const FEED_FOLDER = "civicpatch-feed";
+
+/** Where a feed file goes, relative to the downloads folder. */
+export function feedPath(folder: string, file: string): string {
+  return `${FEED_FOLDER}/${folder}/${file}`;
+}
 
 export interface Contributor {
   title: string;
@@ -89,4 +98,21 @@ export function listFile(existing: string | null, feed: FeedSettings, file: stri
   if (path.includes(file)) return { kind: "already-listed" };
   const next = { ...pkg, resources: resources.map((r, i) => (i === index ? { ...resource, path: [...path, file] } : r)) };
   return { kind: "listed", text: JSON.stringify(next, null, 2) + "\n" };
+}
+
+export type Added =
+  | { kind: "add"; file: string; jsonl: string; datapackage: string }
+  | { kind: "already-listed"; file: string }
+  | { kind: "unreadable"; reason: string };
+
+/**
+ * What saving `update` to the feed writes: its JSONL file, and `datapackage.json` listing it last. `stored` is the
+ * feed's current `datapackage.json` text, or null before the first save.
+ */
+export function addUpdate(stored: string | null, feed: FeedSettings, update: OrganizationRoster): Added {
+  const file = updateFileName(update);
+  const listed = listFile(stored, feed, file);
+  if (listed.kind === "already-listed") return { kind: "already-listed", file };
+  if (listed.kind === "unreadable") return listed;
+  return { kind: "add", file, jsonl: toJsonl([update]), datapackage: listed.text };
 }

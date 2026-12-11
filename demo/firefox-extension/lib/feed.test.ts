@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { feed, roster } from "../tests/feed-fixtures";
-import { listFile, newDataPackage, toJsonl, updateFileName } from "./feed";
-import { fromBase64, toBase64 } from "./github-request";
+import { addUpdate, feedPath, listFile, newDataPackage, toJsonl, updateFileName } from "./feed";
 
 const paths = (text: string): unknown => JSON.parse(text).resources[0].path;
 
@@ -51,10 +50,30 @@ describe("listFile", () => {
   });
 });
 
-describe("base64 for GitHub's contents API", () => {
-  it("round-trips text that isn't ASCII, and reads GitHub's wrapped lines", () => {
-    const text = toJsonl([roster]);
-    expect(fromBase64(toBase64(text))).toBe(text);
-    expect(fromBase64(toBase64(text).replace(/(.{60})/g, "$1\n"))).toBe(text);
+describe("addUpdate", () => {
+  it("writes the update's file and a datapackage.json listing it, starting a feed when there is none", () => {
+    const added = addUpdate(null, feed, roster);
+    if (added.kind !== "add") throw new Error(added.kind);
+    expect(added.file).toBe(updateFileName(roster));
+    expect(added.jsonl).toBe(toJsonl([roster]));
+    expect(paths(added.datapackage)).toEqual([added.file]);
+  });
+
+  it("lists a second update after the first, and says when an update is saved already", () => {
+    const first = addUpdate(null, feed, roster);
+    if (first.kind !== "add") throw new Error(first.kind);
+    const later = { ...roster, id: "ext-ffffffffffffffffffffffffffffffff" };
+    const second = addUpdate(first.datapackage, feed, later);
+    if (second.kind !== "add") throw new Error(second.kind);
+    expect(paths(second.datapackage)).toEqual([first.file, second.file]);
+    expect(addUpdate(second.datapackage, feed, roster)).toEqual({ kind: "already-listed", file: first.file });
+  });
+
+  it("writes nothing over a stored datapackage.json it can't read", () => {
+    expect(addUpdate("{", feed, roster).kind).toBe("unreadable");
+  });
+
+  it("puts every file in the publisher's folder under the feed folder", () => {
+    expect(feedPath("creyton", "datapackage.json")).toBe("civicpatch-feed/creyton/datapackage.json");
   });
 });

@@ -21,7 +21,7 @@ description = "Every check CI runs"
 
 [tasks.live]
 depends = ["//demo/firefox-extension:live"]
-description = "The extension's checks against real Claude and GitHub; each runs only when its variables are set (README)"
+description = "The extension's check against real Claude; runs only with ANTHROPIC_API_KEY set (README)"
 
 [tasks.site]
 depends = ["//demo/simulator:build"]
