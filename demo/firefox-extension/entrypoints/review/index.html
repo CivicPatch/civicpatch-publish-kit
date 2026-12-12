@@ -39,6 +39,12 @@
 
       <section aria-labelledby="read-heading">
         <h2 id="read-heading">1. Read</h2>
+        <details>
+          <summary>Prompt <span id="prompt-state" class="help"></span></summary>
+          <label for="prompt" class="visually-hidden">Prompt</label>
+          <textarea id="prompt" rows="14" spellcheck="false"></textarea>
+          <div class="actions"><button id="prompt-default" type="button">Default</button></div>
+        </details>
         <div class="actions">
           <button id="read" type="button">Read with Claude</button>
           <span id="read-spinner" class="spinner" hidden></span>
@@ -53,7 +59,13 @@
 
         <h3 id="officials-heading">Officials</h3>
         <p class="help">Remove anyone who shouldn't be there. <code>source_url</code> for all: <span id="source-url"></span></p>
+        <p id="since" class="help"></p>
         <ul id="officials" class="cards" aria-labelledby="officials-heading"></ul>
+        <div id="gone" hidden>
+          <h4>Gone since last save</h4>
+          <p class="help">This update removes them.</p>
+          <ul id="gone-list"></ul>
+        </div>
       </section>
 
       <section aria-labelledby="save-heading" id="save-section" hidden>
