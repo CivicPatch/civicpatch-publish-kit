@@ -7,3 +7,4 @@ __pycache__/
 .ruff_cache/
 .hypothesis/
 mise.local.toml
+/demo/uploads

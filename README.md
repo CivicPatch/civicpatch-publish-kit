@@ -92,16 +92,15 @@ marked A. Click one to read it; **Delete** takes it out of `datapackage.json` an
 `datapackage.json` listing it. The extension's list is the record: deleting files from the folder by hand
 doesn't take them off it; use **Delete**.
 
-To put the feed online with Tailscale Funnel (Funnel turned on for your tailnet in its admin console):
+To have the simulator read your feed as civicpatch would, put it on a file server. The demo has one: dufs,
+started by `mise run demo` on :8768, open to uploads (a re-upload replaces a file):
 
-1. `tailscale funnel --bg ~/Downloads/civicpatch-feed` (the full path, if your downloads folder is
-   elsewhere). It prints the public `https://<machine>.<tailnet>.ts.net/` address.
-2. It worked if `https://<machine>.<tailnet>.ts.net/<folder>/datapackage.json` opens from a phone off
-   your network. That address is the feed's link.
-3. To have the simulator read it as civicpatch would: on its `/feeds` page, paste that link into **Add a
-   feed by URL**, then **Poll now**. It worked if the poll lists your file's update as accepted, and
-   `/roster` shows the officials you saved.
-4. `tailscale funnel reset` takes it offline.
+1. Open `http://<DEMO_HOST>:8768/` and upload your `civicpatch-feed/<folder>/` folder from your downloads.
+   It worked if `http://<DEMO_HOST>:8768/<folder>/datapackage.json` opens. That address is the feed's link.
+2. On the simulator's `/feeds` page, paste that link into **Add a feed by URL**, then **Poll now**. It
+   worked if the poll lists your files' updates as accepted, and `/roster` shows the officials you saved.
+3. After another save, upload the folder again (the new `.jsonl` file and `datapackage.json`), then
+   **Poll now**.
 
 Live check, which spends a little on the Anthropic key: `ANTHROPIC_API_KEY=<key> mise run live`. It
 worked if no test fails.
