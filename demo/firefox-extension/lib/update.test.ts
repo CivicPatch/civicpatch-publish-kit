@@ -17,11 +17,13 @@ describe("buildRoster", () => {
     expect(checkUpdate(await buildRoster(input))).toEqual([]);
   });
 
-  it("gives the same content the same id, whenever it is built, and new content a new id", async () => {
+  it("gives the same event the same id, and a new time or new content a new id", async () => {
     const a = await buildRoster(input);
-    const b = await buildRoster({ ...input, time: new Date("2026-12-07T08:00:00Z") });
+    const again = await buildRoster(input);
+    const later = await buildRoster({ ...input, time: new Date("2026-12-07T08:00:00Z") });
     const c = await buildRoster({ ...input, organizationLabel: "Yakima City Council " , records: [] });
-    expect(a.id).toBe(b.id);
+    expect(again.id).toBe(a.id);
+    expect(later.id).not.toBe(a.id);
     expect(c.id).not.toBe(a.id);
   });
 });
