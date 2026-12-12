@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from feeds import Listing, lines, listed_files, safe_path, unread
+from feeds import Listing, feed_name, feed_url_problem, file_url, lines, listed_files, safe_path, unread
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -57,5 +57,55 @@ def test_poll_now_reads_each_feed_once_and_creyton_removes_bob() -> None:
     first = server.poll()
     assert {o.status for o in first} == {"accepted"} and len(first) == 4
     assert server.poll() == []
-    roster = server.fold(server.received, server.POLICY)
+    roster = server.fold(server.received, server.policy)
     assert sorted(p.name for p in roster.people["council"].values()) == ["Jane Doe", "Mia Lee"]
+
+
+def test_a_feed_address_must_be_a_web_datapackage() -> None:
+    assert feed_url_problem("https://box.tail1234.ts.net/civicpatch-feed-demo/datapackage.json") is None
+    assert feed_url_problem("file:///etc/datapackage.json") == "use an http or https address"
+    assert feed_url_problem("https://box.example/feed/") == "use the address of the feed's datapackage.json"
+
+
+def test_listed_files_are_found_next_to_the_datapackage() -> None:
+    base = "https://box.example/feed/datapackage.json"
+    assert file_url(base, "2026-12-12-a.jsonl") == "https://box.example/feed/2026-12-12-a.jsonl"
+    assert file_url(base, "2026/12.jsonl") == "https://box.example/feed/2026/12.jsonl"
+    assert file_url(base, "../other.jsonl") is None
+    assert file_url(base, "/etc/passwd") is None
+
+
+def test_a_feed_is_named_by_its_datapackage() -> None:
+    assert feed_name(json.dumps({"name": "civicpatch-feed-demo"}), "box.example") == "civicpatch-feed-demo"
+    assert feed_name("{", "box.example") == "box.example"
+    assert feed_name(json.dumps({"name": " "}), "box.example") == "box.example"
+
+
+def test_a_feed_added_by_url_is_polled_like_a_folder(tmp_path: Path) -> None:
+    import functools
+    import shutil
+    import threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    import server
+
+    feed = tmp_path / "my-feed"
+    feed.mkdir()
+    shutil.copy(DATA / "civicpatch" / "2026-11-01-roster.jsonl", feed / "a.jsonl")
+    (feed / "datapackage.json").write_text(json.dumps(
+        {"name": "my-feed", "resources": [{"name": "updates", "format": "jsonl", "path": ["a.jsonl"]}]}))
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(tmp_path)))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/my-feed/datapackage.json"
+        assert server.add_url_feed(url) == "Added my-feed: 1 files listed."
+        assert server.add_url_feed("https://x.example/feed/") == "Not added: use the address of the feed's datapackage.json."
+        outcomes = [o for o in server.poll() if o.publisher == "my-feed"]
+        assert [o.file for o in outcomes] == ["a.jsonl"] and outcomes[0].status != "skipped"
+        assert [o for o in server.poll() if o.publisher == "my-feed"] == []
+    finally:
+        httpd.shutdown()

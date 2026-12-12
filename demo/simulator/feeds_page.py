@@ -10,6 +10,7 @@ from working_document import THEME_FIRST_PAINT
 @dataclass(frozen=True)
 class FeedState:
     publisher: str
+    source: str
     listed: tuple[str, ...]
     read: frozenset[str]
     problem: str | None
@@ -26,10 +27,10 @@ class Outcome:
     reason: str
 
 
-def render_feeds(feeds: list[FeedState], last_poll: list[Outcome] | None) -> str:
+def render_feeds(feeds: list[FeedState], last_poll: list[Outcome] | None, message: str | None = None) -> str:
     esc = html.escape
     rows = "".join(
-        f"<tr><th scope=row>{esc(f.publisher)}</th><td>"
+        f"<tr><th scope=row>{esc(f.publisher)}<br><small>{esc(f.source)}</small></th><td>"
         + (f"<span class=problem>{esc(f.problem)}</span>" if f.problem else
            "<br>".join(f"{esc(p)} {'(read)' if p in f.read else '(not read yet)'}" for p in f.listed))
         + "</td></tr>" for f in feeds)
@@ -49,10 +50,13 @@ def render_feeds(feeds: list[FeedState], last_poll: list[Outcome] | None) -> str
         "<meta name=viewport content='width=device-width, initial-scale=1'><title>Feeds: civicpatch simulator</title>"
         f"<script>{THEME_FIRST_PAINT}</script>{links}<style>{STYLE}</style></head><body><main class=sim>"
         "<h1>Publishers' feeds</h1>"
-        "<p>Each folder in <code>data/</code> is a hosted publisher's feed. civicpatch reads every feed once a day; "
-        "Poll now reads them at once, the way the pipelines page's button will. Only files not read before are "
-        "read. Restart the simulator to read everything again.</p>"
-        "<form method=post action=/poll><button type=submit>Poll now</button></form>"
+        "<p>The sample feeds in <code>data/</code>, and any you add by URL. Poll now reads files not read before. "
+        "Restart to start over.</p>"
+        "<form method=post action=/feeds/add><label for=url>Add a feed by URL</label>"
+        "<input id=url name=url type=url required placeholder='https://…/datapackage.json' size=60> "
+        "<button type=submit>Add</button></form>"
+        + (f"<p role=status>{esc(message)}</p>" if message else "")
+        + "<form method=post action=/poll><button type=submit>Poll now</button></form>"
         f"<table class=spec><caption>Feeds</caption><tbody>{rows}</tbody></table>{result}"
         "<p><a href=/roster>The roster now, as JSON</a> · <a href=/>The working document</a></p>"
         "</main></body></html>"

@@ -48,7 +48,7 @@ needs a civicpatch-tools checkout beside this repo for civicpatch.org's CSS and 
    until Ctrl-C, on 127.0.0.1. To listen elsewhere, such as your Tailscale address, set `DEMO_HOST` for one run
    (`DEMO_HOST=<ip> mise run demo`) or for good in `demo/simulator/mise.local.toml`, which git ignores:
    `[env]` then `DEMO_HOST = "{{exec(command='tailscale ip -4')}}"`, and `mise trust` it.
-   The simulator's `/feeds` page shows the hosted publishers' feeds in `data/`; **Poll now** reads the
+   The simulator's `/feeds` page shows the sample feeds in `data/`, and any added by URL; **Poll now** reads the
    files not read yet, as civicpatch's daily poll will. State is in memory, so a restart resets it. It
    worked if both pages load, and after Poll now `curl -s http://<that address>:8766/roster` no longer
    lists Bob Ray (Creyton's feed drops him).
@@ -98,7 +98,10 @@ To put the feed online with Tailscale Funnel (Funnel turned on for your tailnet 
    elsewhere). It prints the public `https://<machine>.<tailnet>.ts.net/` address.
 2. It worked if `https://<machine>.<tailnet>.ts.net/<folder>/datapackage.json` opens from a phone off
    your network. That address is the feed's link.
-3. `tailscale funnel reset` takes it offline.
+3. To have the simulator read it as civicpatch would: on its `/feeds` page, paste that link into **Add a
+   feed by URL**, then **Poll now**. It worked if the poll lists your file's update as accepted, and
+   `/roster` shows the officials you saved.
+4. `tailscale funnel reset` takes it offline.
 
 Live check, which spends a little on the Anthropic key: `ANTHROPIC_API_KEY=<key> mise run live`. It
 worked if no test fails.
