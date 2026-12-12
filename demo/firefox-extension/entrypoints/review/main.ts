@@ -188,10 +188,17 @@ function card(record: UpdateRecord, index: number, compared: Compared | null): H
 
 function renderRecords(): void {
   const diff = last === null ? null : diffRecords(last.records, records);
-  $("#officials").replaceChildren(...records.map((record, i) => card(record, i, diff?.records[i] ?? null)));
-  const gone = diff?.gone ?? [];
-  $("#gone-list").replaceChildren(...gone.map((g) => Object.assign(document.createElement("li"), { textContent: `${g.name}, ${g.label}` })));
-  $("#gone").hidden = gone.length === 0;
+  // Who the last save had and this read doesn't: a slim card each, after the rest, since this update drops them.
+  const gone = (diff?.gone ?? []).map((g) => {
+    const item = Object.assign(document.createElement("li"), { className: "card gone" });
+    const head = Object.assign(document.createElement("div"), { className: "card-head" });
+    head.append(Object.assign(document.createElement("h4"), { textContent: g.name }),
+      Object.assign(document.createElement("span"), { className: "label", textContent: g.label }),
+      Object.assign(document.createElement("span"), { className: "badge gone", textContent: "removed" }));
+    item.append(head);
+    return item;
+  });
+  $("#officials").replaceChildren(...records.map((record, i) => card(record, i, diff?.records[i] ?? null)), ...gone);
   $("#since").textContent = last === null ? "" : `Compared with your last save, ${last.time.slice(0, 10)}.`;
   stale();
   say("#read-status", `${records.length} officials.`);
