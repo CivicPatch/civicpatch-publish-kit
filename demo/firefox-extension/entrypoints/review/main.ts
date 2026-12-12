@@ -1,5 +1,6 @@
 import { followSystemTheme } from "@/lib/theme";
 import { browser } from "wxt/browser";
+import { cardRows } from "@/lib/cards";
 import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, searchPlaces } from "@/lib/civicpatch";
 import { toRecords, type UpdateRecord } from "@/lib/extract";
@@ -10,7 +11,7 @@ import { feedPath } from "@/lib/feed";
 import { saveToFeed } from "@/lib/save-feed";
 import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
-import { buildRoster, type OrganizationRoster } from "@/lib/update";
+import { buildRoster } from "@/lib/update";
 import { checkUpdate } from "@/lib/validate";
 
 followSystemTheme(document);
@@ -25,9 +26,9 @@ const say = (selector: string, text: string, problem = false): void => {
 let records: UpdateRecord[] = [];
 let model = MODEL;
 let place: Place | null = null;
-let update: OrganizationRoster | null = null;
 
-const pick = parsePick((await browser.storage.session.get("pick")).pick);
+const stored = await browser.storage.session.get(["pick", "preview"]);
+const pick = parsePick(stored.pick);
 const markdown = pick ? toMarkdown(pick.html) : "";
 if (pick === null) {
   $("#source").textContent = "Nothing picked yet: open a council page, click the extension, then Pick officials.";
@@ -36,31 +37,42 @@ if (pick === null) {
   const link = Object.assign(document.createElement("a"), { href: pick.url, textContent: pick.title || pick.url });
   $("#source").append("From ", link, ".");
   $("#markdown").textContent = markdown;
+  $("#source-url").textContent = pick.url;
+  // Only a JPEG the background captured: never the page's own HTML, which would run here with the extension's access.
+  if (typeof stored.preview === "string" && stored.preview.startsWith("data:image/jpeg")) {
+    $<HTMLImageElement>("#preview").src = stored.preview;
+    $("#preview-figure").hidden = false;
+  }
+}
+
+function card(record: UpdateRecord, index: number): HTMLLIElement {
+  const item = document.createElement("li");
+  item.className = "card";
+  const header = document.createElement("div");
+  header.className = "card-head";
+  const name = Object.assign(document.createElement("h4"), { textContent: record.name });
+  const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
+  remove.setAttribute("aria-label", `Remove ${record.name}, ${record.label}`);
+  remove.addEventListener("click", () => {
+    records = records.filter((_, i) => i !== index);
+    renderRecords();
+  });
+  header.append(name, remove);
+  // Every field as plain text, links included: what the person sees is all that goes into the update
+  // (security review 2026-12-08, E1).
+  const fields = document.createElement("dl");
+  for (const row of cardRows(record)) {
+    const term = Object.assign(document.createElement("dt"), { textContent: row.field });
+    const value = Object.assign(document.createElement("dd"), { textContent: row.value });
+    fields.append(term, value);
+  }
+  item.append(header, fields);
+  return item;
 }
 
 function renderRecords(): void {
-  const body = $<HTMLTableSectionElement>("#records tbody");
-  body.replaceChildren(...records.map((record, index) => {
-    const row = document.createElement("tr");
-    const cell = (text: string) => Object.assign(document.createElement("td"), { textContent: text });
-    const contact = [record.email, record.phone].filter(Boolean).join(", ");
-    const term = [record.start_date, record.end_date].some(Boolean) ? `${record.start_date ?? "?"} to ${record.end_date ?? "?"}` : "";
-    const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
-    remove.setAttribute("aria-label", `Remove ${record.name}, ${record.label}`);
-    remove.addEventListener("click", () => {
-      records = records.filter((_, i) => i !== index);
-      update = null;
-      renderRecords();
-      $("#send-section").hidden = true;
-    });
-    const last = document.createElement("td");
-    last.append(remove);
-    // Every field is shown, links as plain text: what the person sees is all that goes into the update
-    // (security review 2026-12-08, E1).
-    const links = [record.url, record.image].filter(Boolean).join("\n");
-    row.append(cell(record.name), cell((record.other_names ?? []).join(", ")), cell(record.label), cell(contact), cell(term), cell(links), last);
-    return row;
-  }));
+  $("#officials").replaceChildren(...records.map(card));
+  $("#update-details").hidden = true;
   say("#read-status", `${records.length} officials.`);
 }
 
@@ -76,11 +88,11 @@ $("#read").addEventListener("click", async () => {
   records = toRecords(outcome.extraction, pick.url);
   model = outcome.model;
   renderRecords();
-  $("#records-wrap").hidden = false;
   $<HTMLInputElement>("#organization").value = outcome.extraction.organization_label;
   $<HTMLInputElement>("#place-query").value = searchFromOrganization(outcome.extraction.organization_label);
-  $("#org-section").hidden = false;
-  $("#build-section").hidden = false;
+  $("#folder").textContent = feedPath(settings.folder, "");
+  $("#check-section").hidden = false;
+  $("#save-section").hidden = false;
 });
 
 $("#place-search").addEventListener("submit", async (event) => {
@@ -95,7 +107,7 @@ $("#place-search").addEventListener("submit", async (event) => {
     const options = found.map((p, index) => {
       const label = document.createElement("label");
       const radio = Object.assign(document.createElement("input"), { type: "radio", name: "place", value: String(index) });
-      radio.addEventListener("change", () => { place = p; update = null; say("#place-status", `Place: ${p.name}.`); });
+      radio.addEventListener("change", () => { place = p; say("#place-status", `Place: ${p.name}.`); });
       label.append(radio, ` ${p.name}`, p.within ? ` (${p.within})` : "");
       return label;
     });
@@ -107,48 +119,37 @@ $("#place-search").addEventListener("submit", async (event) => {
   }
 });
 
-$("#build").addEventListener("click", async () => {
+// Builds the update from what's on the page now, checks it, and saves it: one step for the person.
+$("#save").addEventListener("click", async () => {
   const settings = await loadSettings();
   const organizationLabel = $<HTMLInputElement>("#organization").value.trim();
+  const found = problems(settings);
   const missing = [
     records.length === 0 && "at least one official",
-    organizationLabel === "" && "the organization's name",
+    organizationLabel === "" && "the organization_label",
     place === null && "the place",
-    problems(settings).website && "your website, in Settings",
+    found.website && "your website, in Settings",
+    (found.folder || found.publisherName || found.contactName || found.contactEmail) && "your feed's settings",
   ].filter(Boolean);
-  if (missing.length > 0) return say("#build-status", `Still needed: ${missing.join(", ")}.`, true);
+  if (missing.length > 0) return say("#save-status", `Still needed: ${missing.join(", ")}.`, true);
   const human = $<HTMLInputElement>("#human").checked;
-  update = await buildRoster({
+  const update = await buildRoster({
     source: settings.website, subject: place!.ocdid, organizationLabel, records, time: new Date(),
     agent: human ? { type: "human" } : { type: "bot", model },
   });
-  const found = checkUpdate(update);
   $("#update").textContent = JSON.stringify(update, null, 2);
-  $("#update").hidden = false;
-  if (found.length > 0) {
-    $("#send-section").hidden = true;
-    return say("#build-status", `It doesn't pass civicpatch's schema: ${found.join("; ")}`, true);
-  }
-  say("#build-status", "It passes civicpatch's schema.");
-  $("#folder").textContent = feedPath(settings.folder, "");
-  $("#send-section").hidden = false;
-});
-
-$("#save").addEventListener("click", async () => {
-  if (update === null) return;
-  const settings = await loadSettings();
-  const found = problems(settings);
-  const missing = (["folder", "publisherName", "contactName", "contactEmail"] as const).filter((f) => found[f]);
-  if (missing.length > 0) return say("#send-status", "Fill in your feed's settings first.", true);
+  $("#update-details").hidden = false;
+  const wrong = checkUpdate(update);
+  if (wrong.length > 0) return say("#save-status", `Nothing saved: it doesn't pass civicpatch's schema: ${wrong.join("; ")}`, true);
   $<HTMLButtonElement>("#save").disabled = true;
-  say("#send-status", "Saving…");
+  say("#save-status", "Saving…");
   try {
     const outcome = await saveToFeed(settings, update);
-    if (outcome.kind === "add") say("#send-status", `Saved as ${feedPath(settings.folder, outcome.file)}, and listed in its datapackage.json.`);
-    else if (outcome.kind === "already-listed") say("#send-status", `This update is already in your feed, as ${outcome.file}.`);
-    else say("#send-status", `Nothing saved: the feed's stored datapackage.json can't be added to (${outcome.reason}).`, true);
+    if (outcome.kind === "add") say("#save-status", `Saved as ${feedPath(settings.folder, outcome.file)}, and listed in its datapackage.json.`);
+    else if (outcome.kind === "already-listed") say("#save-status", `This update is already in your feed, as ${outcome.file}.`);
+    else say("#save-status", `Nothing saved: the feed's stored datapackage.json can't be added to (${outcome.reason}).`, true);
   } catch (error) {
-    say("#send-status", `Couldn't save it: ${(error as Error).message}`, true);
+    say("#save-status", `Couldn't save it: ${(error as Error).message}`, true);
   } finally {
     $<HTMLButtonElement>("#save").disabled = false;
   }

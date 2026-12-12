@@ -7,15 +7,29 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px
 label { display: block; font-weight: 600; margin-top: 1rem; }
 label.check { font-weight: 400; }
 input[type="text"], input[type="search"] { width: 100%; max-width: 32rem; box-sizing: border-box; padding: 0.45rem; font: inherit; }
-form.inline button { margin-top: 0.5rem; }
+form.inline button { margin-top: 0.5rem; width: auto; }
 fieldset { margin-top: 1rem; border: 1px solid var(--border); border-radius: 6px; }
 fieldset label { font-weight: 400; margin-top: 0.4rem; }
 button { font: inherit; padding: 0.45rem 1.1rem; }
 .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
 .help { margin-top: 0.25rem; }
-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-caption { text-align: left; font-weight: 600; padding-bottom: 0.5rem; }
-th, td { text-align: left; vertical-align: top; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-subtle); }
+figure { margin: 1.5rem 0 0; }
+#preview { display: block; max-width: 100%; max-height: 28rem; object-fit: contain; object-position: left top;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+figcaption { margin-top: 0.25rem; }
+h3 { margin-top: 2rem; }
 
-/* Links are shown as text, whole, so the person can read where they go. */
-#records td:nth-child(6) { white-space: pre-line; overflow-wrap: anywhere; font-size: 0.875em; }
+/* One card per official: every field under its name in the update format. */
+.cards { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.75rem; }
+.cards > li { list-style: none; }
+.cards > li::marker { content: none; }
+.card { border: 1px solid var(--card-border, var(--border-subtle)); border-radius: var(--radius-sm);
+  background: var(--surface); padding: 0.75rem 1rem; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.card-head h4 { margin: 0; font-size: var(--font-size-md); }
+.card-head button { padding: 0.2rem 0.75rem; font-size: var(--font-size-sm); }
+.card dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.5rem 0 0;
+  font-size: var(--font-size-sm); }
+.card dt { font-family: var(--font-mono); color: var(--text-muted); }
+.card dd { margin: 0; overflow-wrap: anywhere; }
+label[for="organization"] { font-family: var(--font-mono); }
