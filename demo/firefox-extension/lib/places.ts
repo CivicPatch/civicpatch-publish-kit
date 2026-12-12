@@ -30,8 +30,14 @@ export function searchFromOrganization(label: string): string {
   return label.replace(BODY_WORDS, " ").replace(/\s+/g, " ").trim();
 }
 
-export function searchUrl(query: string): string {
-  return `${SEARCH_URL}?${new URLSearchParams({ q: query, limit: "8" })}`;
+/**
+ * The search's address: by name nationwide, or within one state, where an empty name lists the state's places
+ * (more of them, since there's no name to narrow by).
+ */
+export function searchUrl(query: string, state = ""): string {
+  const params: Record<string, string> = { q: query, limit: state && !query ? "25" : "8" };
+  if (state) params.state = state;
+  return `${SEARCH_URL}?${new URLSearchParams(params)}`;
 }
 
 // Words around a place's name in government web addresses: "www.ci.mukilteo.wa.us", "cityofyakima.com".

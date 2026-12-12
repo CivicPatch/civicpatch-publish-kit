@@ -14,9 +14,15 @@
       <section aria-labelledby="place-heading" id="place-section">
         <h2 id="place-heading">Place</h2>
         <form id="place-search" class="inline" role="search">
-          <label for="place-query">Search places</label>
           <div class="search-row">
-            <input id="place-query" type="search" autocomplete="off" />
+            <div class="field">
+              <label for="place-state">State</label>
+              <select id="place-state"><option value="">Any state</option></select>
+            </div>
+            <div class="field grow">
+              <label for="place-query">Place</label>
+              <input id="place-query" type="search" autocomplete="off" />
+            </div>
             <span id="place-spinner" class="spinner" hidden></span>
             <button type="submit">Search</button>
           </div>
