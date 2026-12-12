@@ -3,6 +3,7 @@
 
 import json
 from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
 
 from jsonish import as_list, as_object, as_objects
 
@@ -65,3 +66,28 @@ def lines(file: str, text: str) -> tuple[Line, ...]:
             continue
         found.append(Line(file, number, event, None if event is not None else "not a JSON object"))
     return tuple(found)
+
+
+def feed_url_problem(url: str) -> str | None:
+    """Why a feed address can't be read, or None: it must be a web address of a `datapackage.json`."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return "use an http or https address"
+    if not parts.path.endswith("/datapackage.json"):
+        return "use the address of the feed's datapackage.json"
+    return None
+
+
+def file_url(datapackage_url: str, path: str) -> str | None:
+    """Where a listed file is: next to `datapackage.json`, never above it (the same rule as a folder)."""
+    return urljoin(datapackage_url, path) if safe_path(path) else None
+
+
+def feed_name(datapackage: str, fallback: str) -> str:
+    """The feed's own `name`, which names its publisher here; the fallback when it has none."""
+    try:
+        package = as_object(json.loads(datapackage))
+    except json.JSONDecodeError:
+        return fallback
+    name = package.get("name") if package is not None else None
+    return name if isinstance(name, str) and name.strip() else fallback
