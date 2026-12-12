@@ -94,10 +94,8 @@ label.check { margin-top: 0; }
 .file .icon { color: var(--j-number); font-size: var(--font-size-xs); flex: none; }
 .file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file .mark { flex: none; font-weight: 700; font-size: var(--font-size-xs); }
-.file.pending, .file.added { color: var(--mark-plus); }
-.file.pending .mark, .file.added .mark { color: var(--mark-plus); }
-.file.modified, .file.modified .mark { color: var(--mark-tilde); }
-.file.pending .name { font-weight: 600; }
+.file.added { color: var(--mark-plus); }
+.file.added .mark { color: var(--mark-plus); }
 .viewer { display: flex; flex-direction: column; min-width: 0; }
 .viewer-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border); }
 .viewer-head code { font-size: var(--font-size-sm); overflow-wrap: anywhere; }
@@ -130,3 +128,12 @@ button.danger { color: var(--mark-minus); border-color: var(--mark-minus); }
   --j-key: rgb(var(--tone-sapphire)); --j-string: rgb(var(--tone-green)); --j-number: rgb(var(--tone-yellow)); --j-literal: rgb(var(--tone-mauve)); }
 [data-theme="light"] { --mark-plus: var(--badge-success-ink); --mark-minus: var(--badge-error-ink); --mark-tilde: var(--badge-warning-ink);
   --j-key: var(--badge-info-ink); --j-string: var(--badge-success-ink); --j-number: var(--badge-warning-ink); --j-literal: rgb(var(--tone-mauve)); }
+/* The pick, as HTML or as the Markdown Claude reads: tabs. */
+.picked { margin-top: 1.5rem; }
+[role="tablist"] { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); }
+[role="tab"] { margin: 0 0 -1px; padding: 0.35rem 1rem; border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: none; color: var(--text-muted); font-weight: 600; }
+[role="tab"][aria-selected="true"] { color: var(--text); background: var(--surface); border-color: var(--border); }
+[role="tab"]:hover { color: var(--text); }
+[role="tabpanel"] #rendered, [role="tabpanel"] #markdown { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+#markdown { max-height: 24rem; overflow: auto; }
