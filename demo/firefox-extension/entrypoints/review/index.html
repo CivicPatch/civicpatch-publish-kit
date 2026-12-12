@@ -8,63 +8,75 @@
   </head>
   <body>
     <main>
-      <h1>Turn this page into a civicpatch update</h1>
+      <h1>New update</h1>
       <p id="source"></p>
 
       <section aria-labelledby="place-heading" id="place-section">
-        <h2 id="place-heading">The place</h2>
+        <h2 id="place-heading">Place</h2>
+        <form id="place-search" class="inline" role="search">
+          <label for="place-query">Search places</label>
+          <div class="search-row">
+            <input id="place-query" type="search" autocomplete="off" />
+            <span id="place-spinner" class="spinner" hidden></span>
+            <button type="submit">Search</button>
+          </div>
+        </form>
         <p id="place-status" role="status"></p>
         <fieldset id="places" hidden>
-          <legend>Which place is this update about?</legend>
+          <legend>Matches</legend>
           <div id="place-options"></div>
         </fieldset>
-        <form id="place-search" class="inline">
-          <label for="place-query">Search civicpatch's places</label>
-          <input id="place-query" type="search" />
-          <button type="submit">Search</button>
-        </form>
       </section>
+
       <details open>
-        <summary>What you picked</summary>
-        <p class="help">As HTML, without the site's styling or scripts.</p>
-        <iframe id="rendered" sandbox="" referrerpolicy="no-referrer" title="What you picked"></iframe>
+        <summary>Picked HTML</summary>
+        <iframe id="rendered" sandbox="" referrerpolicy="no-referrer" title="Picked HTML"></iframe>
       </details>
       <details open>
-        <summary>What Claude reads: your pick as Markdown</summary>
+        <summary>Markdown sent to Claude</summary>
         <pre id="markdown" tabindex="0"></pre>
       </details>
 
       <section aria-labelledby="read-heading">
-        <h2 id="read-heading">1. Read it with Claude</h2>
-        <p>Sends the Markdown to Anthropic with your key, and asks for the officials in civicpatch's format.</p>
-        <button id="read" type="button">Read with Claude</button>
+        <h2 id="read-heading">1. Read</h2>
+        <div class="actions">
+          <button id="read" type="button">Read with Claude</button>
+          <span id="read-spinner" class="spinner" hidden></span>
+        </div>
         <p id="read-status" role="status"></p>
       </section>
 
       <section aria-labelledby="check-heading" id="check-section" hidden>
-        <h2 id="check-heading">2. Check it</h2>
+        <h2 id="check-heading">2. Check</h2>
         <label for="organization">organization_label</label>
-        <p id="organization-help" class="help">The organization, as the page names it.</p>
-        <input id="organization" type="text" aria-describedby="organization-help" />
+        <input id="organization" type="text" />
 
         <h3 id="officials-heading">Officials</h3>
-        <p class="help">Every field that goes into the update, under its name in the format. Remove anyone who
-          shouldn't be there. Each one's <code>source_url</code> is this page: <span id="source-url"></span>.</p>
+        <p class="help">Remove anyone who shouldn't be there. <code>source_url</code> for all: <span id="source-url"></span></p>
         <ul id="officials" class="cards" aria-labelledby="officials-heading"></ul>
       </section>
 
       <section aria-labelledby="save-heading" id="save-section" hidden>
-        <h2 id="save-heading">3. Save it to your feed</h2>
-        <label class="check"><input id="human" type="checkbox" /> I checked every official against the page myself</label>
-        <p class="help">Leave this off unless you did: a checked update goes live at once and skips civicpatch's review.</p>
-        <p>Saves this update as a new file in <code id="folder"></code> in your downloads folder, and lists it in that
-          folder's <code>datapackage.json</code>. Whoever fetches your feed reads it from there.</p>
-        <button id="save" type="button">Save to my feed</button>
-        <p id="save-status" role="status"></p>
-        <details id="update-details" hidden>
-          <summary>The update, as saved</summary>
-          <pre id="update" tabindex="0"></pre>
-        </details>
+        <h2 id="save-heading">3. Output</h2>
+        <label class="check"><input id="human" type="checkbox" aria-describedby="human-help" /> I checked every official myself</label>
+        <p id="human-help" class="help">Skips civicpatch's review. Leave off unless true.</p>
+        <div class="actions"><button id="build" type="button">Build JSONL</button></div>
+        <p id="build-status" role="status"></p>
+        <div id="output" hidden>
+          <h3><code id="jsonl-name"></code></h3>
+          <p class="help">One CloudEvent per line.</p>
+          <pre id="jsonl" tabindex="0"></pre>
+          <div class="actions"><button id="copy" type="button">Copy</button><span id="copy-status" role="status"></span></div>
+          <h3><code>datapackage.json</code></h3>
+          <p class="help">Lists every file in the feed, oldest first.</p>
+          <pre id="datapackage" tabindex="0"></pre>
+          <p>Both go to <code id="folder"></code> in Downloads.</p>
+          <div class="actions">
+            <button id="save" type="button">Add to my feed</button>
+            <span id="save-spinner" class="spinner" hidden></span>
+          </div>
+          <p id="save-status" role="status"></p>
+        </div>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>

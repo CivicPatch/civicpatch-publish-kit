@@ -7,7 +7,15 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px
 label { display: block; font-weight: 600; margin-top: 1rem; }
 label.check { font-weight: 400; }
 input[type="text"], input[type="search"] { width: 100%; max-width: 32rem; box-sizing: border-box; padding: 0.45rem; font: inherit; }
-form.inline button { margin-top: 0.5rem; width: auto; }
+form.inline button { width: auto; }
+.search-row { display: flex; align-items: center; gap: 0.5rem; max-width: 40rem; }
+.search-row input { flex: 1; max-width: none; }
+.spinner { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid var(--border-subtle);
+  border-top-color: var(--action); animation: spin 0.7s linear infinite; flex: none; }
+.spinner[hidden] { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.5s; } }
+#places[aria-busy="true"] { opacity: 0.5; }
 fieldset { margin-top: 1rem; border: 1px solid var(--border); border-radius: 6px; }
 fieldset label { font-weight: 400; margin-top: 0.4rem; }
 button { font: inherit; padding: 0.45rem 1.1rem; }
@@ -34,3 +42,18 @@ h3 { margin-top: 2rem; }
 .card dt { font-family: var(--font-mono); color: var(--text-muted); }
 .card dd { margin: 0; overflow-wrap: anywhere; }
 label[for="organization"] { font-family: var(--font-mono); }
+
+/* Rhythm: a status sits clear of the control above it, labels clear of what's above them. */
+h2 { margin-bottom: 0.75rem; }
+[role="status"] { margin: 0.6rem 0 0; min-height: 1.5em; }
+[role="status"]:empty { min-height: 0; margin: 0; }
+label { margin-bottom: 0.35rem; }
+.actions { align-items: center; margin-top: 0.75rem; }
+#place-section { margin-top: 1.5rem; }
+details { margin-top: 1.25rem; }
+details > summary { padding: 0.35rem 0; }
+#check-section input[type="text"] { margin-bottom: 0.5rem; }
+.help { margin-bottom: 0.5rem; }
+fieldset { padding: 0.5rem 1rem 0.75rem; }
+fieldset label { margin: 0.35rem 0 0; }
+label.check { margin-top: 0; }
