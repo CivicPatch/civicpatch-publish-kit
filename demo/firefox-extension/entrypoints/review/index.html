@@ -10,31 +10,29 @@
     <main>
       <h1>Turn this page into a civicpatch update</h1>
       <p id="source"></p>
+      <figure id="preview-figure" hidden>
+        <img id="preview" alt="What you picked, as it looked on the page." />
+        <figcaption class="help">What you picked, as it looked on the page.</figcaption>
+      </figure>
       <details>
-        <summary>What you picked, as Markdown</summary>
+        <summary>What Claude reads: your pick as Markdown</summary>
         <pre id="markdown" tabindex="0"></pre>
       </details>
 
       <section aria-labelledby="read-heading">
         <h2 id="read-heading">1. Read it with Claude</h2>
-        <p>Sends the Markdown above to Anthropic with your key, and asks for the officials in civicpatch's format.</p>
+        <p>Sends the Markdown to Anthropic with your key, and asks for the officials in civicpatch's format.</p>
         <button id="read" type="button">Read with Claude</button>
         <p id="read-status" role="status"></p>
-        <div id="records-wrap" hidden>
-          <table id="records">
-            <caption>Officials Claude found, with every field that goes into the update. Remove any that shouldn't be there.</caption>
-            <thead><tr><th scope="col">Name</th><th scope="col">Also known as</th><th scope="col">Office</th><th scope="col">Contact</th><th scope="col">Term</th><th scope="col">Their page and photo</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
       </section>
 
-      <section aria-labelledby="org-heading" id="org-section" hidden>
-        <h2 id="org-heading">2. The organization and place</h2>
-        <label for="organization">Organization, as the page names it</label>
-        <input id="organization" type="text" />
+      <section aria-labelledby="check-heading" id="check-section" hidden>
+        <h2 id="check-heading">2. Check it</h2>
+        <label for="organization">organization_label</label>
+        <p id="organization-help" class="help">The organization, as the page names it.</p>
+        <input id="organization" type="text" aria-describedby="organization-help" />
         <form id="place-search" class="inline">
-          <label for="place-query">Find the place</label>
+          <label for="place-query">The place</label>
           <input id="place-query" type="search" />
           <button type="submit">Search civicpatch</button>
         </form>
@@ -43,24 +41,25 @@
           <legend>Which place is this update about?</legend>
           <div id="place-options"></div>
         </fieldset>
+
+        <h3 id="officials-heading">Officials</h3>
+        <p class="help">Every field that goes into the update, under its name in the format. Remove anyone who
+          shouldn't be there. Each one's <code>source_url</code> is this page: <span id="source-url"></span>.</p>
+        <ul id="officials" class="cards" aria-labelledby="officials-heading"></ul>
       </section>
 
-      <section aria-labelledby="build-heading" id="build-section" hidden>
-        <h2 id="build-heading">3. The update</h2>
-        <label class="check"><input id="human" type="checkbox" /> I checked every record against the page myself</label>
-        <p class="help">Leave this off unless you did: a checked update goes live at once and skips civicpatch's review,
-          and your key needs civicpatch's permission to send one.</p>
-        <button id="build" type="button">Build the update</button>
-        <p id="build-status" role="status"></p>
-        <pre id="update" tabindex="0" hidden></pre>
-      </section>
-
-      <section aria-labelledby="send-heading" id="send-section" hidden>
-        <h2 id="send-heading">4. Save it to your feed</h2>
+      <section aria-labelledby="save-heading" id="save-section" hidden>
+        <h2 id="save-heading">3. Save it to your feed</h2>
+        <label class="check"><input id="human" type="checkbox" /> I checked every official against the page myself</label>
+        <p class="help">Leave this off unless you did: a checked update goes live at once and skips civicpatch's review.</p>
         <p>Saves this update as a new file in <code id="folder"></code> in your downloads folder, and lists it in that
           folder's <code>datapackage.json</code>. Whoever fetches your feed reads it from there.</p>
         <button id="save" type="button">Save to my feed</button>
-        <p id="send-status" role="status"></p>
+        <p id="save-status" role="status"></p>
+        <details id="update-details" hidden>
+          <summary>The update, as saved</summary>
+          <pre id="update" tabindex="0"></pre>
+        </details>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>
