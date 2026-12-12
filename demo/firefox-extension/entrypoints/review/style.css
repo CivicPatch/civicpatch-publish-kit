@@ -68,13 +68,13 @@ label.check { margin-top: 0; }
 
 /* Against the last save: + now only, - previous only, ~ changed; the sign sits before the field's name. */
 .card .mark { display: inline-block; width: 1ch; margin-right: 0.4rem; font-family: var(--font-mono); font-weight: 700; }
-.card dt.plus, .card dd.plus, .card h4 .mark { color: var(--diff-added); }
-.card dt.minus, .card dd.minus { color: var(--diff-removed); }
+.card dt.plus, .card dd.plus, .card h4 .mark { color: var(--mark-plus); }
+.card dt.minus, .card dd.minus { color: var(--mark-minus); }
 .card dd.minus { text-decoration: line-through; text-decoration-color: var(--diff-removed); }
-.card dt.tilde, .card dt.tilde .mark { color: var(--warning); }
+.card dt.tilde, .card dt.tilde .mark { color: var(--mark-tilde); }
 .card dd del { color: var(--text-muted); text-decoration-color: var(--diff-removed); }
 .card.minus { border-style: dashed; background: none; }
-.card.minus h4, .card.minus h4 .mark { color: var(--diff-removed); }
+.card.minus h4, .card.minus h4 .mark { color: var(--mark-minus); }
 .card.plus { border-color: var(--diff-added); }
 
 /* 3. Output: the feed's files on the left, as in an editor's sidebar, and the one picked on the right. */
@@ -91,12 +91,12 @@ label.check { margin-top: 0; }
   font: var(--font-size-sm)/1.5 var(--font-mono); text-align: left; cursor: pointer; }
 .file:hover { background: var(--surface-hover); }
 .file[aria-current="true"] { background: var(--option-selected-bg); border-left-color: var(--action); }
-.file .icon { color: rgb(var(--tone-yellow)); font-size: var(--font-size-xs); flex: none; }
+.file .icon { color: var(--j-number); font-size: var(--font-size-xs); flex: none; }
 .file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file .mark { flex: none; font-weight: 700; font-size: var(--font-size-xs); }
-.file.pending, .file.added { color: var(--diff-added); }
-.file.pending .mark, .file.added .mark { color: var(--diff-added); }
-.file.modified, .file.modified .mark { color: var(--warning); }
+.file.pending, .file.added { color: var(--mark-plus); }
+.file.pending .mark, .file.added .mark { color: var(--mark-plus); }
+.file.modified, .file.modified .mark { color: var(--mark-tilde); }
 .file.pending .name { font-weight: 600; }
 .viewer { display: flex; flex-direction: column; min-width: 0; }
 .viewer-head { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--border); }
@@ -104,18 +104,18 @@ label.check { margin-top: 0; }
 #viewer-note { margin-right: auto; font-size: var(--font-size-xs); color: var(--text-muted); }
 .viewer-head button { padding: 0.15rem 0.7rem; font-size: var(--font-size-sm); margin: 0; }
 .viewer-head button[hidden] { display: none; }
-button.danger { color: var(--error); border-color: var(--error); }
+button.danger { color: var(--mark-minus); border-color: var(--mark-minus); }
 #viewer { flex: 1; margin: 0; border: 0; border-radius: 0; max-height: 32rem; overflow: auto;
   white-space: pre; overflow-wrap: normal; font-size: var(--font-size-sm); line-height: 1.55; }
 #viewer-status { padding: 0 0.75rem; }
 #viewer-status:not(:empty) { margin-bottom: 0.5rem; }
-.j-key { color: rgb(var(--tone-sapphire)); }
-.j-string { color: rgb(var(--tone-green)); }
-.j-number { color: rgb(var(--tone-yellow)); }
-.j-literal { color: rgb(var(--tone-mauve)); }
+.j-key { color: var(--j-key); }
+.j-string { color: var(--j-string); }
+.j-number { color: var(--j-number); }
+.j-literal { color: var(--j-literal); }
 @media (max-width: 40rem) { .explorer { grid-template-columns: 1fr; } .tree { border-right: 0; border-bottom: 1px solid var(--border); } }
 .viewer-head button { background: none; color: var(--action); border: 1px solid var(--action); }
-.viewer-head button.danger { color: var(--error); border-color: var(--error); }
+.viewer-head button.danger { color: var(--mark-minus); border-color: var(--mark-minus); }
 .viewer-head button:hover { background: var(--surface-hover); }
 .viewer-head code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #viewer-note { white-space: nowrap; }
@@ -124,3 +124,9 @@ button.danger { color: var(--error); border-color: var(--error); }
 /* A gutter for the sign, so marked and unmarked rows line up, as in a diff. */
 .compared .card dt, .compared .card h4 { padding-left: calc(1ch + 0.4rem); }
 .compared .card dt .mark, .compared .card h4 .mark { margin-left: calc(-1ch - 0.4rem); }
+/* Text colours for diff signs, the file list and JSON: the badge inks in light mode, which hold their contrast on a
+   light background; the brighter tones in dark. */
+:root { --mark-plus: var(--diff-added); --mark-minus: var(--diff-removed); --mark-tilde: var(--warning);
+  --j-key: rgb(var(--tone-sapphire)); --j-string: rgb(var(--tone-green)); --j-number: rgb(var(--tone-yellow)); --j-literal: rgb(var(--tone-mauve)); }
+[data-theme="light"] { --mark-plus: var(--badge-success-ink); --mark-minus: var(--badge-error-ink); --mark-tilde: var(--badge-warning-ink);
+  --j-key: var(--badge-info-ink); --j-string: var(--badge-success-ink); --j-number: var(--badge-warning-ink); --j-literal: rgb(var(--tone-mauve)); }
