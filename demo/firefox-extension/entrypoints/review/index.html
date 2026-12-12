@@ -10,6 +10,20 @@
     <main>
       <h1>Turn this page into a civicpatch update</h1>
       <p id="source"></p>
+
+      <section aria-labelledby="place-heading" id="place-section">
+        <h2 id="place-heading">The place</h2>
+        <p id="place-status" role="status"></p>
+        <fieldset id="places" hidden>
+          <legend>Which place is this update about?</legend>
+          <div id="place-options"></div>
+        </fieldset>
+        <form id="place-search" class="inline">
+          <label for="place-query">Search civicpatch's places</label>
+          <input id="place-query" type="search" />
+          <button type="submit">Search</button>
+        </form>
+      </section>
       <details open>
         <summary>What you picked</summary>
         <p class="help">As HTML, without the site's styling or scripts.</p>
@@ -32,16 +46,6 @@
         <label for="organization">organization_label</label>
         <p id="organization-help" class="help">The organization, as the page names it.</p>
         <input id="organization" type="text" aria-describedby="organization-help" />
-        <form id="place-search" class="inline">
-          <label for="place-query">The place</label>
-          <input id="place-query" type="search" />
-          <button type="submit">Search civicpatch</button>
-        </form>
-        <p id="place-status" role="status"></p>
-        <fieldset id="places" hidden>
-          <legend>Which place is this update about?</legend>
-          <div id="place-options"></div>
-        </fieldset>
 
         <h3 id="officials-heading">Officials</h3>
         <p class="help">Every field that goes into the update, under its name in the format. Remove anyone who

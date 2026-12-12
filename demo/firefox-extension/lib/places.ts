@@ -33,3 +33,27 @@ export function searchFromOrganization(label: string): string {
 export function searchUrl(query: string): string {
   return `${SEARCH_URL}?${new URLSearchParams({ q: query, limit: "8" })}`;
 }
+
+// Words around a place's name in government web addresses: "www.ci.mukilteo.wa.us", "cityofyakima.com".
+const HOST_NOISE = new Set(["www", "ci", "co", "city", "town", "gov", "us", "org", "com", "net", "info", "edu"]);
+const NAME_PREFIX = /^(cityof|townof|villageof|countyof|ci-|co-)/;
+const STATE_CODE = /^[a-z]{2}$/;
+
+/**
+ * A starting search from the page's address, before Claude has read anything: "https://www.seattle.gov/council"
+ * -> "seattle". A guess the person can change; civicpatch-tools' domain lookup (pull-channel plan, 0d) will
+ * replace it with an exact match.
+ */
+export function searchFromAddress(pageUrl: string): string {
+  let host: string;
+  try {
+    host = new URL(pageUrl).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+  const parts = host.split(".").filter((part) => !HOST_NOISE.has(part));
+  // A two-letter part is a state code ("wa" in ci.mukilteo.wa.us) once something longer is left.
+  const named = parts.filter((part) => !STATE_CODE.test(part));
+  const name = (named[0] ?? parts[0] ?? "").replace(NAME_PREFIX, "");
+  return name.replace(/-/g, " ");
+}
