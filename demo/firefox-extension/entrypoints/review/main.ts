@@ -3,7 +3,10 @@ import { browser } from "wxt/browser";
 import { cardRows } from "@/lib/cards";
 import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, mayReachCivicpatch, searchPlaces } from "@/lib/civicpatch";
-import { toRecords, type UpdateRecord } from "@/lib/extract";
+import { SYSTEM_PROMPT, toRecords, type UpdateRecord } from "@/lib/extract";
+import { loadPrompt, savePrompt } from "@/lib/prompt-store";
+import { diffRecords, type Compared } from "@/lib/diff";
+import { loadLast, saveLast, type LastSaved } from "@/lib/history-store";
 import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
@@ -28,6 +31,8 @@ let records: UpdateRecord[] = [];
 let model = MODEL;
 let place: Place | null = null;
 let built: OrganizationRoster | null = null;
+/** The last update saved for this place and page, if any: what this read is compared with. */
+let last: LastSaved | null = null;
 
 const pick = parsePick((await browser.storage.session.get("pick")).pick);
 const markdown = pick ? toMarkdown(pick.html) : "";
@@ -48,6 +53,7 @@ const placeName = (p: Place): string => `${p.name}${p.within ? ` (${p.within})` 
 function choose(p: Place, note = ""): void {
   place = p;
   stale();
+  void compareWithLast();
   say("#place-status", `${placeName(p)}${note}`);
 }
 
@@ -100,6 +106,18 @@ if (pick !== null) {
 }
 
 // Search as the person types, once civicpatch.org is allowed; a pause of 250 ms ends a word.
+// The prompt: editable, kept between pages, Default puts it back.
+const promptBox = $<HTMLTextAreaElement>("#prompt");
+const showPromptState = (): void => { $("#prompt-state").textContent = promptBox.value === SYSTEM_PROMPT ? "(default)" : "(edited)"; };
+promptBox.value = await loadPrompt();
+showPromptState();
+promptBox.addEventListener("input", () => { showPromptState(); void savePrompt(promptBox.value); });
+$("#prompt-default").addEventListener("click", () => {
+  promptBox.value = SYSTEM_PROMPT;
+  showPromptState();
+  void savePrompt(SYSTEM_PROMPT);
+});
+
 let typing: ReturnType<typeof setTimeout> | undefined;
 $("#place-query").addEventListener("input", () => {
   clearTimeout(typing);
@@ -107,7 +125,7 @@ $("#place-query").addEventListener("input", () => {
   typing = setTimeout(async () => { if (await mayReachCivicpatch()) void findPlaces(query); }, 250);
 });
 
-function card(record: UpdateRecord, index: number): HTMLLIElement {
+function card(record: UpdateRecord, index: number, compared: Compared | null): HTMLLIElement {
   const item = document.createElement("li");
   item.className = "card";
   const header = document.createElement("div");
@@ -132,7 +150,11 @@ function card(record: UpdateRecord, index: number): HTMLLIElement {
     });
     header.prepend(photo);
   }
-  header.append(name, remove);
+  header.append(name);
+  if (compared !== null && compared.status !== "same") {
+    header.append(Object.assign(document.createElement("span"), { className: `badge ${compared.status}`, textContent: compared.status }));
+  }
+  header.append(remove);
   // Every field as plain text, links included: what the person sees is all that goes into the update
   // (security review 2026-12-08, E1).
   const fields = document.createElement("dl");
@@ -140,6 +162,11 @@ function card(record: UpdateRecord, index: number): HTMLLIElement {
     const term = Object.assign(document.createElement("dt"), { textContent: row.field });
     const value = Object.assign(document.createElement("dd"), { textContent: row.value });
     value.dataset.field = row.field;
+    const before = compared?.before[row.field];
+    if (before !== undefined) {
+      value.prepend(Object.assign(document.createElement("del"), { textContent: before }), " ");
+      value.classList.add("changed");
+    }
     fields.append(term, value);
   }
   item.append(header, fields);
@@ -147,9 +174,20 @@ function card(record: UpdateRecord, index: number): HTMLLIElement {
 }
 
 function renderRecords(): void {
-  $("#officials").replaceChildren(...records.map(card));
+  const diff = last === null ? null : diffRecords(last.records, records);
+  $("#officials").replaceChildren(...records.map((record, i) => card(record, i, diff?.records[i] ?? null)));
+  const gone = diff?.gone ?? [];
+  $("#gone-list").replaceChildren(...gone.map((g) => Object.assign(document.createElement("li"), { textContent: `${g.name}, ${g.label}` })));
+  $("#gone").hidden = gone.length === 0;
+  $("#since").textContent = last === null ? "" : `Compared with your last save, ${last.time.slice(0, 10)}.`;
   stale();
   say("#read-status", `${records.length} officials.`);
+}
+
+/** Loads what was last saved for this place and page, and redraws the cards against it. */
+async function compareWithLast(): Promise<void> {
+  last = place !== null && pick !== null ? await loadLast(place.ocdid, pick.url) : null;
+  if (records.length > 0) renderRecords();
 }
 
 $("#read").addEventListener("click", async () => {
@@ -159,7 +197,7 @@ $("#read").addEventListener("click", async () => {
   $<HTMLButtonElement>("#read").disabled = true;
   $("#read-spinner").hidden = false;
   say("#read-status", "Reading…");
-  const outcome = await extract(settings.anthropicKey, pick as Pick, markdown);
+  const outcome = await extract(settings.anthropicKey, pick as Pick, markdown, promptBox.value.trim() || SYSTEM_PROMPT);
   $<HTMLButtonElement>("#read").disabled = false;
   $("#read-spinner").hidden = true;
   if (outcome.kind !== "ok") return say("#read-status", outcome.kind === "refused" ? `Claude declined: ${outcome.explanation}` : outcome.message, true);
@@ -240,7 +278,10 @@ $("#save").addEventListener("click", async () => {
   say("#save-status", "Saving…");
   try {
     const outcome = await saveToFeed(settings, built);
-    if (outcome.kind === "add") say("#save-status", `Added: ${feedPath(settings.folder, outcome.file)}`);
+    if (outcome.kind === "add") {
+      say("#save-status", `Added: ${feedPath(settings.folder, outcome.file)}`);
+      if (pick !== null) await saveLast(built.subject, pick.url, { time: built.time, records: built.data.records });
+    }
     else if (outcome.kind === "already-listed") say("#save-status", `Already in your feed as ${outcome.file}.`);
     else say("#save-status", `Not saved: stored datapackage.json is unusable (${outcome.reason}).`, true);
   } catch (error) {

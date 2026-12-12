@@ -11,7 +11,7 @@ export type ExtractOutcome =
   | { kind: "refused"; explanation: string }
   | { kind: "failed"; message: string };
 
-export async function extract(apiKey: string, pick: Pick, markdown: string): Promise<ExtractOutcome> {
+export async function extract(apiKey: string, pick: Pick, markdown: string, system: string = SYSTEM_PROMPT): Promise<ExtractOutcome> {
   // The person's own key, in their own browser: the SDK refuses browser use unless told this is intended.
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   try {
@@ -22,7 +22,7 @@ export async function extract(apiKey: string, pick: Pick, markdown: string): Pro
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "medium", format: betaZodOutputFormat(Extraction) },
-      system: SYSTEM_PROMPT,
+      system,
       messages: [{ role: "user", content: userMessage(pick, markdown) }],
     });
     if (response.stop_reason === "refusal") {

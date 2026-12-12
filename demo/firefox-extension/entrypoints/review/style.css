@@ -57,3 +57,11 @@ details > summary { padding: 0.35rem 0; }
 fieldset { padding: 0.5rem 1rem 0.75rem; }
 fieldset label { margin: 0.35rem 0 0; }
 label.check { margin-top: 0; }
+#prompt { display: block; width: 100%; box-sizing: border-box; margin-top: 0.5rem; padding: 0.6rem;
+  font: var(--font-size-sm)/1.5 var(--font-mono); resize: vertical; }
+.badge { font-size: var(--font-size-xs); font-weight: 600; padding: 0.1rem 0.45rem; border-radius: var(--radius-sm); }
+.badge.new { background: var(--badge-success-fill); color: var(--badge-success-ink); }
+.badge.changed { background: var(--badge-warning-fill); color: var(--badge-warning-ink); }
+.card dd del { color: var(--text-muted); text-decoration-color: var(--diff-removed); }
+#gone { margin-top: 1rem; }
+#gone h4 { margin: 0; }
