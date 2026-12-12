@@ -11,8 +11,11 @@ import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
-import { feedPath, toJsonl, updateFileName } from "@/lib/feed";
-import { previewFeed, saveToFeed } from "@/lib/save-feed";
+import { EMPTY } from "@/lib/cards";
+import { DATAPACKAGE, feedPath, type Added } from "@/lib/feed";
+import { feedEntries, type Entry, type EntryStatus } from "@/lib/feed-tree";
+import { jsonTokens, prettyJsonl } from "@/lib/json-view";
+import { deleteFromFeed, previewFeed, readFeed, readFeedFile, saveToFeed } from "@/lib/save-feed";
 import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
 import { buildRoster, type OrganizationRoster } from "@/lib/update";
@@ -33,6 +36,13 @@ let place: Place | null = null;
 let built: OrganizationRoster | null = null;
 /** The last update saved for this place and page, if any: what this read is compared with. */
 let last: LastSaved | null = null;
+/** What Build would add: the new file and datapackage.json after it. */
+let pending: Extract<Added, { kind: "add" }> | null = null;
+/** Files saved since this tab opened: highlighted in the list. */
+const addedHere = new Set<string>();
+let selected: string | null = null;
+/** The raw text of the file on show, for Copy. */
+let shown = "";
 
 const pick = parsePick((await browser.storage.session.get("pick")).pick);
 const markdown = pick ? toMarkdown(pick.html) : "";
@@ -50,11 +60,12 @@ if (pick === null) {
 
 const placeName = (p: Place): string => `${p.name}${p.within ? ` (${p.within})` : ""}`;
 
+/** The chosen place shows as the checked match; the status only says where an automatic choice came from. */
 function choose(p: Place, note = ""): void {
   place = p;
   stale();
   void compareWithLast();
-  say("#place-status", `${placeName(p)}${note}`);
+  say("#place-status", note);
 }
 
 let searching: AbortController | null = null;
@@ -81,7 +92,7 @@ async function findPlaces(query: string, fromAddress = false): Promise<void> {
     $("#places").hidden = found.length === 0;
     if (found.length === 1) {
       options[0]!.radio.checked = true;
-      choose(found[0]!, fromAddress ? ", from the address" : "");
+      choose(found[0]!, fromAddress ? "From the page address." : "");
     } else {
       say("#place-status", found.length === 0 ? `No match for "${query}".` : `${found.length} matches.`);
     }
@@ -160,12 +171,14 @@ function card(record: UpdateRecord, index: number, compared: Compared | null): H
   const fields = document.createElement("dl");
   for (const row of cardRows(record)) {
     const term = Object.assign(document.createElement("dt"), { textContent: row.field });
-    const value = Object.assign(document.createElement("dd"), { textContent: row.value });
+    const value = document.createElement("dd");
     value.dataset.field = row.field;
     const before = compared?.before[row.field];
-    if (before !== undefined) {
-      value.prepend(Object.assign(document.createElement("del"), { textContent: before }), " ");
-      value.classList.add("changed");
+    if (before === undefined) value.textContent = row.value;
+    else {
+      // Old value struck out, new one marked, as in a diff; a field that was empty shows only what it is now.
+      if (before !== EMPTY) value.append(Object.assign(document.createElement("del"), { textContent: before }), " ");
+      if (row.value !== EMPTY) value.append(Object.assign(document.createElement("ins"), { textContent: row.value }));
     }
     fields.append(term, value);
   }
@@ -213,6 +226,7 @@ $("#read").addEventListener("click", async () => {
   }
   $("#check-section").hidden = false;
   $("#save-section").hidden = false;
+  await showFeed();
 });
 
 $("#place-search").addEventListener("submit", async (event) => {
@@ -226,8 +240,68 @@ $("#place-search").addEventListener("submit", async (event) => {
 /** Anything the update is made from changed: the built output no longer matches it. */
 function stale(): void {
   built = null;
-  $("#output").hidden = true;
+  if (pending !== null) {
+    pending = null;
+    if (selected !== DATAPACKAGE) selected = null;
+    void showFeed();
+  }
+  $<HTMLButtonElement>("#save").disabled = true;
   say("#build-status", "");
+}
+
+const MARK: Record<EntryStatus, string> = { pending: "U", added: "A", modified: "M", saved: "" };
+const MARK_NAME: Record<EntryStatus, string> = { pending: "not saved yet", added: "added", modified: "changes when added", saved: "" };
+
+function treeRow(entry: Entry): HTMLLIElement {
+  const row = document.createElement("li");
+  const button = Object.assign(document.createElement("button"), { type: "button", className: `file ${entry.status} ${entry.kind}` });
+  button.append(Object.assign(document.createElement("span"), { className: "icon", textContent: "{}", ariaHidden: "true" }),
+    Object.assign(document.createElement("span"), { className: "name", textContent: entry.file }));
+  if (MARK[entry.status]) {
+    const mark = Object.assign(document.createElement("span"), { className: "mark", textContent: MARK[entry.status], title: MARK_NAME[entry.status] });
+    mark.setAttribute("aria-label", MARK_NAME[entry.status]);
+    button.append(mark);
+  }
+  if (entry.file === selected) button.setAttribute("aria-current", "true");
+  button.addEventListener("click", () => void select(entry.file));
+  row.append(button);
+  return row;
+}
+
+/** Redraws the file list from the stored datapackage.json, and the file on show. */
+async function showFeed(): Promise<void> {
+  const { folder } = await loadSettings();
+  const feed = await readFeed(folder);
+  $("#folder").textContent = feedPath(folder, "");
+  if (!Array.isArray(feed.files)) say("#viewer-status", `Stored datapackage.json is unusable (${feed.files.reason}).`, true);
+  const entries = feedEntries(Array.isArray(feed.files) ? feed.files : [], pending?.file ?? null, addedHere);
+  if (selected === null || !entries.some((e) => e.file === selected)) selected = pending?.file ?? entries[1]?.file ?? DATAPACKAGE;
+  $("#tree").replaceChildren(...entries.map(treeRow));
+  await select(selected);
+}
+
+/** Shows `file` in the viewer: JSON indented and coloured; Copy still copies the file as it is. */
+async function select(file: string): Promise<void> {
+  selected = file;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#tree .file")) {
+    b.toggleAttribute("aria-current", b.querySelector(".name")?.textContent === file);
+  }
+  const { folder } = await loadSettings();
+  const isPending = pending !== null && file === pending.file;
+  let text: string | null;
+  if (file === DATAPACKAGE) text = pending?.datapackage ?? (await readFeed(folder)).text;
+  else text = isPending ? pending!.jsonl : (await readFeedFile(folder, file))?.jsonl ?? null;
+  shown = text ?? "";
+  $("#viewer-name").textContent = file;
+  $("#viewer-note").textContent = isPending ? "not saved yet"
+    : file === DATAPACKAGE ? (pending !== null ? "after adding" : "lists every file, oldest first") : "one CloudEvent per line";
+  const view = text === null ? [] : jsonTokens(file === DATAPACKAGE ? text.trimEnd() : prettyJsonl(text));
+  $("#viewer").replaceChildren(...(text === null
+    ? [file === DATAPACKAGE ? "Nothing saved yet." : "Not kept: saved before the extension kept copies."]
+    : view.map((t) => t.kind === "space" || t.kind === "punctuation" ? t.text : Object.assign(document.createElement("span"), { className: `j-${t.kind}`, textContent: t.text }))));
+  $<HTMLButtonElement>("#copy").disabled = text === null;
+  $("#delete").hidden = file === DATAPACKAGE || isPending;
+  say("#viewer-status", "");
 }
 $("#organization").addEventListener("input", stale);
 $("#human").addEventListener("change", stale);
@@ -251,13 +325,11 @@ $("#build").addEventListener("click", async () => {
   });
   const wrong = checkUpdate(update);
   if (wrong.length > 0) return say("#build-status", `Fails the schema: ${wrong.join("; ")}`, true);
-  const { added, current } = await previewFeed(settings, update);
-  $("#jsonl").textContent = toJsonl([update]);
-  $("#jsonl-name").textContent = updateFileName(update);
-  $("#datapackage").textContent = added.kind === "add" ? added.datapackage : (current ?? "");
-  $("#folder").textContent = feedPath(settings.folder, "");
+  const { added } = await previewFeed(settings, update);
   built = update;
-  $("#output").hidden = false;
+  pending = added.kind === "add" ? added : null;
+  selected = pending?.file ?? selected;
+  await showFeed();
   say("#build-status", added.kind === "already-listed" ? `Already in your feed as ${added.file}.`
     : added.kind === "unreadable" ? `Stored datapackage.json is unusable (${added.reason}).` : "");
   $<HTMLButtonElement>("#save").disabled = added.kind !== "add";
@@ -265,9 +337,22 @@ $("#build").addEventListener("click", async () => {
 });
 
 $("#copy").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("#jsonl").textContent ?? "");
-  say("#copy-status", "Copied.");
-  setTimeout(() => say("#copy-status", ""), 2000);
+  await navigator.clipboard.writeText(shown);
+  say("#viewer-status", "Copied.");
+  setTimeout(() => say("#viewer-status", ""), 2000);
+});
+
+$("#delete").addEventListener("click", async () => {
+  const file = selected;
+  if (file === null || file === DATAPACKAGE) return;
+  if (!confirm(`Delete ${file} from your feed and from Downloads?`)) return;
+  const { folder } = await loadSettings();
+  const outcome = await deleteFromFeed(folder, file);
+  if (outcome.kind === "unreadable") return say("#viewer-status", `Not deleted: ${outcome.reason}.`, true);
+  addedHere.delete(file);
+  selected = null;
+  await showFeed();
+  say("#viewer-status", outcome.kind === "deleted" ? `Deleted ${file}.` : `Unlisted ${file}; delete the file in Downloads yourself.`);
 });
 
 $("#save").addEventListener("click", async () => {
@@ -279,6 +364,10 @@ $("#save").addEventListener("click", async () => {
   try {
     const outcome = await saveToFeed(settings, built);
     if (outcome.kind === "add") {
+      addedHere.add(outcome.file);
+      pending = null;
+      selected = outcome.file;
+      await showFeed();
       say("#save-status", `Added: ${feedPath(settings.folder, outcome.file)}`);
       if (pick !== null) await saveLast(built.subject, pick.url, { time: built.time, records: built.data.records });
     }

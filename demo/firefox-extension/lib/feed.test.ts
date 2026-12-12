@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { feed, roster } from "../tests/feed-fixtures";
-import { addUpdate, feedPath, listFile, newDataPackage, toJsonl, updateFileName } from "./feed";
+import { addUpdate, feedPath, listedFiles, listFile, newDataPackage, toJsonl, unlistFile, updateFileName } from "./feed";
 
 const paths = (text: string): unknown => JSON.parse(text).resources[0].path;
 
@@ -75,5 +75,21 @@ describe("addUpdate", () => {
 
   it("puts every file in the publisher's folder under the feed folder", () => {
     expect(feedPath("creyton", "datapackage.json")).toBe("civicpatch-feed/creyton/datapackage.json");
+  });
+});
+
+describe("listedFiles and unlistFile", () => {
+  it("reads the listed files, and removes one keeping the rest in order", () => {
+    const one = listFile(null, feed, "a.jsonl");
+    if (one.kind !== "listed") throw new Error(one.kind);
+    const two = listFile(one.text, feed, "b.jsonl");
+    if (two.kind !== "listed") throw new Error(two.kind);
+    expect(listedFiles(null)).toEqual([]);
+    expect(listedFiles(two.text)).toEqual(["a.jsonl", "b.jsonl"]);
+    const left = unlistFile(two.text, "a.jsonl");
+    if (left.kind !== "unlisted") throw new Error(left.kind);
+    expect(listedFiles(left.text)).toEqual(["b.jsonl"]);
+    expect(unlistFile(left.text, "a.jsonl")).toEqual({ kind: "not-listed" });
+    expect(unlistFile("{", "a.jsonl").kind).toBe("unreadable");
   });
 });

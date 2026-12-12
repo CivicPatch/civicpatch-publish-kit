@@ -69,15 +69,22 @@ export type Listed =
   | { kind: "already-listed" }
   | { kind: "unreadable"; reason: string };
 
-/**
- * The feed's `datapackage.json` text with `file` added to the end of the `updates` path: rule 2 of the feed.
- * `existing` is the file's current text, or null when the publisher has none yet.
- */
-export function listFile(existing: string | null, feed: FeedSettings, file: string): Listed {
-  let parsed: unknown = newDataPackage(feed);
-  if (existing !== null) {
+type Unreadable = { kind: "unreadable"; reason: string };
+
+/** The parsed package, and where its `updates` resource and that resource's file list are. */
+interface Updates {
+  pkg: Record<string, unknown>;
+  resources: unknown[];
+  index: number;
+  resource: Record<string, unknown>;
+  path: string[];
+}
+
+function readUpdates(text: string | null, feed: FeedSettings | null): Updates | Unreadable {
+  let parsed: unknown = feed === null ? null : newDataPackage(feed);
+  if (text !== null) {
     try {
-      parsed = JSON.parse(existing);
+      parsed = JSON.parse(text);
     } catch {
       return { kind: "unreadable", reason: `${DATAPACKAGE} isn't valid JSON` };
     }
@@ -91,13 +98,44 @@ export function listFile(existing: string | null, feed: FeedSettings, file: stri
   if (index === -1) return { kind: "unreadable", reason: `${DATAPACKAGE} has no resource named "updates"` };
   const resource = resources[index] as Record<string, unknown>;
   // A Data Package path is one string or a list of them.
-  const path = typeof resource.path === "string" ? [resource.path] : Array.isArray(resource.path) ? resource.path : [];
+  const path: unknown[] = typeof resource.path === "string" ? [resource.path] : Array.isArray(resource.path) ? resource.path : [];
   if (!path.every((p): p is string => typeof p === "string")) {
     return { kind: "unreadable", reason: `the "updates" path in ${DATAPACKAGE} lists something that isn't a file name` };
   }
-  if (path.includes(file)) return { kind: "already-listed" };
-  const next = { ...pkg, resources: resources.map((r, i) => (i === index ? { ...resource, path: [...path, file] } : r)) };
-  return { kind: "listed", text: JSON.stringify(next, null, 2) + "\n" };
+  return { pkg, resources, index, resource, path };
+}
+
+function withPath(u: Updates, path: string[]): string {
+  const next = { ...u.pkg, resources: u.resources.map((r, i) => (i === u.index ? { ...u.resource, path } : r)) };
+  return JSON.stringify(next, null, 2) + "\n";
+}
+
+/**
+ * The feed's `datapackage.json` text with `file` added to the end of the `updates` path: rule 2 of the feed.
+ * `existing` is the file's current text, or null when the publisher has none yet.
+ */
+export function listFile(existing: string | null, feed: FeedSettings, file: string): Listed {
+  const u = readUpdates(existing, feed);
+  if ("kind" in u) return u;
+  if (u.path.includes(file)) return { kind: "already-listed" };
+  return { kind: "listed", text: withPath(u, [...u.path, file]) };
+}
+
+/** The files `datapackage.json` lists, oldest first; none before the first save. */
+export function listedFiles(existing: string | null): string[] | Unreadable {
+  if (existing === null) return [];
+  const u = readUpdates(existing, null);
+  return "kind" in u ? u : u.path;
+}
+
+export type Unlisted = { kind: "unlisted"; text: string } | { kind: "not-listed" } | Unreadable;
+
+/** The feed's `datapackage.json` text without `file`: what deleting an update leaves. */
+export function unlistFile(existing: string, file: string): Unlisted {
+  const u = readUpdates(existing, null);
+  if ("kind" in u) return u;
+  if (!u.path.includes(file)) return { kind: "not-listed" };
+  return { kind: "unlisted", text: withPath(u, u.path.filter((p) => p !== file)) };
 }
 
 export type Added =

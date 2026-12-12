@@ -74,21 +74,27 @@
         <p id="human-help" class="help">Skips civicpatch's review. Leave off unless true.</p>
         <div class="actions"><button id="build" type="button">Build JSONL</button></div>
         <p id="build-status" role="status"></p>
-        <div id="output" hidden>
-          <h3><code id="jsonl-name"></code></h3>
-          <p class="help">One CloudEvent per line.</p>
-          <pre id="jsonl" tabindex="0"></pre>
-          <div class="actions"><button id="copy" type="button">Copy</button><span id="copy-status" role="status"></span></div>
-          <h3><code>datapackage.json</code></h3>
-          <p class="help">Lists every file in the feed, oldest first.</p>
-          <pre id="datapackage" tabindex="0"></pre>
-          <p>Both go to <code id="folder"></code> in Downloads.</p>
-          <div class="actions">
-            <button id="save" type="button">Add to my feed</button>
-            <span id="save-spinner" class="spinner" hidden></span>
+        <div class="explorer">
+          <div class="tree">
+            <h3 id="tree-heading"><span class="visually-hidden">Files in </span><code id="folder"></code></h3>
+            <ul id="tree" aria-labelledby="tree-heading"></ul>
           </div>
-          <p id="save-status" role="status"></p>
+          <div class="viewer">
+            <div class="viewer-head">
+              <code id="viewer-name"></code>
+              <span id="viewer-note"></span>
+              <button id="copy" type="button">Copy</button>
+              <button id="delete" type="button" class="danger">Delete</button>
+            </div>
+            <pre id="viewer" tabindex="0" aria-labelledby="viewer-name"></pre>
+            <p id="viewer-status" role="status"></p>
+          </div>
         </div>
+        <div class="actions">
+          <button id="save" type="button" disabled>Add to my feed</button>
+          <span id="save-spinner" class="spinner" hidden></span>
+        </div>
+        <p id="save-status" role="status"></p>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>
