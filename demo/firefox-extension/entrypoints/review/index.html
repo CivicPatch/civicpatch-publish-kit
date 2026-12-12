@@ -10,11 +10,12 @@
     <main>
       <h1>Turn this page into a civicpatch update</h1>
       <p id="source"></p>
-      <figure id="preview-figure" hidden>
-        <img id="preview" alt="What you picked, as it looked on the page." />
-        <figcaption class="help">What you picked, as it looked on the page.</figcaption>
-      </figure>
-      <details>
+      <details open>
+        <summary>What you picked</summary>
+        <p class="help">As HTML, without the site's styling or scripts.</p>
+        <iframe id="rendered" sandbox="" referrerpolicy="no-referrer" title="What you picked"></iframe>
+      </details>
+      <details open>
         <summary>What Claude reads: your pick as Markdown</summary>
         <pre id="markdown" tabindex="0"></pre>
       </details>
