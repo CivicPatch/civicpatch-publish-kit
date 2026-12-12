@@ -1,50 +1,60 @@
 /**
- * This read against the last update saved for the same place and page: who is new, which fields changed (with the
- * old value), and who is gone. A roster update removes whoever it leaves out, so "gone" is what this update ends.
+ * This read against the last update saved for the same place and page, field by field: "+" a value only now, "-"
+ * one only before, "~" one that changed. A person is the same person when the name is exactly the same; two records
+ * with one name pair up in order.
  */
-import { cardRows, type CardRow } from "./cards";
+import { cardRows, EMPTY, type CardRow } from "./cards";
 import type { UpdateRecord } from "./extract";
 
-export type Status = "new" | "changed" | "same";
+/** "+" only now, "-" only previous, "~" changed, " " the same. */
+export type Mark = "+" | "-" | "~" | " ";
 
-export interface Compared {
-  status: Status;
-  /** Field to its value last time, for each field that changed. */
-  before: Partial<Record<CardRow["field"], string>>;
+export interface FieldLine {
+  field: CardRow["field"];
+  mark: Mark;
+  /** The value now; for "-", the previous one. */
+  value: string;
+  /** For "~", the value before. */
+  previous?: string;
+}
+
+export interface PersonDiff {
+  name: string;
+  mark: Mark;
+  lines: FieldLine[];
 }
 
 export interface Diff {
   /** One per record of this read, in its order. */
-  records: Compared[];
-  gone: UpdateRecord[];
+  records: PersonDiff[];
+  /** Records from last time with no record of the same name now. */
+  gone: PersonDiff[];
 }
 
-const fold = (text: string): string => text.trim().toLowerCase().replace(/\s+/g, " ");
+/** Every field marked `mark`; an empty one stays unmarked, since there's nothing on either side. */
+function whole(record: UpdateRecord, mark: Mark): PersonDiff {
+  return { name: record.name, mark, lines: cardRows(record).map((row) => ({ ...row, mark: row.value === EMPTY ? " " : mark })) };
+}
 
-/** Matches each record to one from last time: same name and office first, then the same name alone. */
-export function diffRecords(previous: readonly UpdateRecord[], current: readonly UpdateRecord[]): Diff {
-  const unmatched = new Set(previous.map((_, i) => i));
-  const take = (test: (p: UpdateRecord) => boolean): UpdateRecord | undefined => {
-    for (const i of unmatched) {
-      if (test(previous[i]!)) {
-        unmatched.delete(i);
-        return previous[i];
-      }
-    }
-    return undefined;
-  };
-  const exact = current.map((r) => take((p) => fold(p.name) === fold(r.name) && fold(p.label) === fold(r.label)));
-  const matched = current.map((r, i) => exact[i] ?? take((p) => fold(p.name) === fold(r.name)));
-  const records = current.map((record, i): Compared => {
-    const last = matched[i];
-    if (last === undefined) return { status: "new", before: {} };
-    const was = new Map(cardRows(last).map((row) => [row.field, row.value]));
-    const before: Compared["before"] = {};
-    for (const row of cardRows(record)) {
-      const old = was.get(row.field)!;
-      if (old !== row.value) before[row.field] = old;
-    }
-    return { status: Object.keys(before).length > 0 ? "changed" : "same", before };
+function between(previous: UpdateRecord, now: UpdateRecord): PersonDiff {
+  const was = new Map(cardRows(previous).map((row) => [row.field, row.value]));
+  const lines = cardRows(now).map((row): FieldLine => {
+    const old = was.get(row.field)!;
+    if (old === row.value) return { ...row, mark: " " };
+    if (old === EMPTY) return { ...row, mark: "+" };
+    if (row.value === EMPTY) return { field: row.field, mark: "-", value: old };
+    return { ...row, mark: "~", previous: old };
   });
-  return { records, gone: [...unmatched].sort((a, b) => a - b).map((i) => previous[i]!) };
+  return { name: now.name, mark: " ", lines };
+}
+
+export function diffRecords(previous: readonly UpdateRecord[], current: readonly UpdateRecord[]): Diff {
+  const unmatched = previous.map((_, i) => i);
+  const records = current.map((record) => {
+    const at = unmatched.findIndex((i) => previous[i]!.name === record.name);
+    if (at === -1) return whole(record, "+");
+    const [i] = unmatched.splice(at, 1);
+    return between(previous[i!]!, record);
+  });
+  return { records, gone: unmatched.map((i) => whole(previous[i]!, "-")) };
 }

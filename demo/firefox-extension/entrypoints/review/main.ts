@@ -5,13 +5,12 @@ import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, mayReachCivicpatch, searchPlaces } from "@/lib/civicpatch";
 import { SYSTEM_PROMPT, toRecords, type UpdateRecord } from "@/lib/extract";
 import { loadPrompt, savePrompt } from "@/lib/prompt-store";
-import { diffRecords, type Compared } from "@/lib/diff";
+import { diffRecords, type FieldLine, type Mark, type PersonDiff } from "@/lib/diff";
 import { loadLast, saveLast, type LastSaved } from "@/lib/history-store";
 import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
-import { EMPTY } from "@/lib/cards";
 import { DATAPACKAGE, feedPath, type Added } from "@/lib/feed";
 import { feedEntries, type Entry, type EntryStatus } from "@/lib/feed-tree";
 import { jsonTokens, prettyJsonl } from "@/lib/json-view";
@@ -136,21 +135,28 @@ $("#place-query").addEventListener("input", () => {
   typing = setTimeout(async () => { if (await mayReachCivicpatch()) void findPlaces(query); }, 250);
 });
 
-function card(record: UpdateRecord, index: number, compared: Compared | null): HTMLLIElement {
-  const item = document.createElement("li");
-  item.className = "card";
-  const header = document.createElement("div");
-  header.className = "card-head";
-  const name = Object.assign(document.createElement("h4"), { textContent: record.name });
-  const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
-  remove.setAttribute("aria-label", `Remove ${record.name}, ${record.label}`);
-  remove.addEventListener("click", () => {
-    records = records.filter((_, i) => i !== index);
-    renderRecords();
-  });
+const MARK_CLASS: Record<Mark, string> = { "+": "plus", "-": "minus", "~": "tilde", " ": "" };
+const MARK_WORD: Record<Mark, string> = { "+": "now only", "-": "previous only", "~": "changed", " ": "" };
+
+/** The diff mark, shown as a sign and read out as a word. */
+function markOf(mark: Mark): Node[] {
+  if (mark === " ") return [];
+  return [Object.assign(document.createElement("span"), { className: "mark", textContent: mark, ariaHidden: "true" }),
+    Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: `${MARK_WORD[mark]}: ` })];
+}
+
+/**
+ * One card: the person's fields under their names in the update format, each marked against the last save when
+ * there is one. `record` is null for someone only the last save had: no photo, nothing to remove.
+ */
+function card(person: PersonDiff, record: UpdateRecord | null, index: number): HTMLLIElement {
+  const item = Object.assign(document.createElement("li"), { className: `card ${MARK_CLASS[person.mark]}` });
+  const header = Object.assign(document.createElement("div"), { className: "card-head" });
+  const name = document.createElement("h4");
+  name.append(...markOf(person.mark), person.name);
   // The photo itself, as well as its link below: an image is easier to check by eye. toRecords keeps only
   // http(s) links.
-  if (record.image) {
+  if (record?.image) {
     const photo = Object.assign(document.createElement("img"), { src: record.image, alt: "", loading: "lazy" });
     photo.referrerPolicy = "no-referrer";
     photo.className = "photo";
@@ -159,47 +165,48 @@ function card(record: UpdateRecord, index: number, compared: Compared | null): H
       photo.remove();
       item.querySelector('[data-field="image"]')?.append(Object.assign(document.createElement("span"), { className: "problem", textContent: " (doesn't load)" }));
     });
-    header.prepend(photo);
+    header.append(photo);
   }
   header.append(name);
-  if (compared !== null && compared.status !== "same") {
-    header.append(Object.assign(document.createElement("span"), { className: `badge ${compared.status}`, textContent: compared.status }));
+  if (record !== null) {
+    const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
+    remove.setAttribute("aria-label", `Remove ${record.name}, ${record.label}`);
+    remove.addEventListener("click", () => {
+      records = records.filter((_, i) => i !== index);
+      renderRecords();
+    });
+    header.append(remove);
   }
-  header.append(remove);
   // Every field as plain text, links included: what the person sees is all that goes into the update
   // (security review 2026-12-08, E1).
   const fields = document.createElement("dl");
-  for (const row of cardRows(record)) {
-    const term = Object.assign(document.createElement("dt"), { textContent: row.field });
-    const value = document.createElement("dd");
-    value.dataset.field = row.field;
-    const before = compared?.before[row.field];
-    if (before === undefined) value.textContent = row.value;
-    else {
-      // Old value struck out, new one marked, as in a diff; a field that was empty shows only what it is now.
-      if (before !== EMPTY) value.append(Object.assign(document.createElement("del"), { textContent: before }), " ");
-      if (row.value !== EMPTY) value.append(Object.assign(document.createElement("ins"), { textContent: row.value }));
-    }
-    fields.append(term, value);
-  }
+  for (const line of person.lines) fields.append(...fieldRow(line));
   item.append(header, fields);
   return item;
 }
 
+function fieldRow(line: FieldLine): HTMLElement[] {
+  const cls = MARK_CLASS[line.mark];
+  const term = Object.assign(document.createElement("dt"), { className: cls });
+  term.append(...markOf(line.mark), line.field);
+  const value = Object.assign(document.createElement("dd"), { className: cls });
+  value.dataset.field = line.field;
+  if (line.previous !== undefined) value.append(Object.assign(document.createElement("del"), { textContent: line.previous }), " → ");
+  value.append(line.value);
+  return [term, value];
+}
+
+const unmarked = (record: UpdateRecord): PersonDiff =>
+  ({ name: record.name, mark: " ", lines: cardRows(record).map((row) => ({ ...row, mark: " " })) });
+
 function renderRecords(): void {
   const diff = last === null ? null : diffRecords(last.records, records);
-  // Who the last save had and this read doesn't: a slim card each, after the rest, since this update drops them.
-  const gone = (diff?.gone ?? []).map((g) => {
-    const item = Object.assign(document.createElement("li"), { className: "card gone" });
-    const head = Object.assign(document.createElement("div"), { className: "card-head" });
-    head.append(Object.assign(document.createElement("h4"), { textContent: g.name }),
-      Object.assign(document.createElement("span"), { className: "label", textContent: g.label }),
-      Object.assign(document.createElement("span"), { className: "badge gone", textContent: "removed" }));
-    item.append(head);
-    return item;
-  });
-  $("#officials").replaceChildren(...records.map((record, i) => card(record, i, diff?.records[i] ?? null)), ...gone);
-  $("#since").textContent = last === null ? "" : `Compared with your last save, ${last.time.slice(0, 10)}.`;
+  $("#officials").replaceChildren(
+    ...records.map((record, i) => card(diff?.records[i] ?? unmarked(record), record, i)),
+    ...(diff?.gone ?? []).map((person) => card(person, null, -1)),
+  );
+  $("#officials").classList.toggle("compared", diff !== null);
+  $("#since").textContent = last === null ? "" : `Against your save of ${last.time.slice(0, 10)}: + now only, − previous only, ~ changed.`;
   stale();
   say("#read-status", `${records.length} officials.`);
 }
