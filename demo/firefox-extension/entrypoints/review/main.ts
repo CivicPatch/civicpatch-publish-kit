@@ -2,12 +2,12 @@ import { followSystemTheme } from "@/lib/theme";
 import { browser } from "wxt/browser";
 import { cardRows } from "@/lib/cards";
 import { extract, MODEL } from "@/lib/claude";
-import { allowCivicpatch, searchPlaces } from "@/lib/civicpatch";
+import { allowCivicpatch, mayReachCivicpatch, searchPlaces } from "@/lib/civicpatch";
 import { toRecords, type UpdateRecord } from "@/lib/extract";
 import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
-import { searchFromOrganization, type Place } from "@/lib/places";
+import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
 import { feedPath } from "@/lib/feed";
 import { saveToFeed } from "@/lib/save-feed";
 import { problems } from "@/lib/settings";
@@ -40,6 +40,50 @@ if (pick === null) {
   $("#source-url").textContent = pick.url;
   // In a frame sandboxed with nothing allowed: the page's HTML never runs with the extension's access.
   $<HTMLIFrameElement>("#rendered").srcdoc = previewDocument(pick.html, pick.url);
+}
+
+function choose(p: Place, how: string): void {
+  place = p;
+  say("#place-status", `${p.name}${p.within ? ` (${p.within})` : ""}, ${how}. Not right? Pick another or search again.`);
+}
+
+/** Searches civicpatch's places and lists them; one match is chosen at once, the person can still change it. */
+async function findPlaces(query: string, auto: boolean): Promise<void> {
+  if (query === "") return;
+  place = null;
+  $<HTMLInputElement>("#place-query").value = query;
+  say("#place-status", `Searching for "${query}"…`);
+  try {
+    const found = await searchPlaces(query);
+    const options = found.map((p) => {
+      const label = document.createElement("label");
+      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "place" });
+      radio.addEventListener("change", () => choose(p, "picked by you"));
+      label.append(radio, ` ${p.name}`, p.within ? ` (${p.within})` : "");
+      return { label, radio };
+    });
+    $("#place-options").replaceChildren(...options.map((o) => o.label));
+    $("#places").hidden = found.length === 0;
+    if (found.length === 1) {
+      options[0]!.radio.checked = true;
+      choose(found[0]!, auto ? "found from the page's address" : "the only match");
+    } else if (found.length === 0) {
+      say("#place-status", `No place matches "${query}". Search with another name.`, !auto);
+    } else {
+      say("#place-status", `${found.length} places match "${query}". Pick one.`);
+    }
+  } catch (error) {
+    say("#place-status", `The search failed: ${(error as Error).message}`, true);
+  }
+}
+
+// Guess the place from the page's address straight away, if Firefox already lets the extension reach civicpatch.org;
+// otherwise the first search waits for a click, which is what Firefox asks permission from.
+if (pick !== null) {
+  const guess = searchFromAddress(pick.url);
+  $<HTMLInputElement>("#place-query").value = guess;
+  if (await mayReachCivicpatch()) void findPlaces(guess, true);
+  else say("#place-status", "Press Search to find the place. Firefox asks once to let the extension reach civicpatch.org.");
 }
 
 function card(record: UpdateRecord, index: number): HTMLLIElement {
@@ -94,7 +138,8 @@ $("#read").addEventListener("click", async () => {
   model = outcome.model;
   renderRecords();
   $<HTMLInputElement>("#organization").value = outcome.extraction.organization_label;
-  $<HTMLInputElement>("#place-query").value = searchFromOrganization(outcome.extraction.organization_label);
+  // No place yet: try again with the organization's name, which is often clearer than the address.
+  if (place === null && (await mayReachCivicpatch())) void findPlaces(searchFromOrganization(outcome.extraction.organization_label), false);
   $("#folder").textContent = feedPath(settings.folder, "");
   $("#check-section").hidden = false;
   $("#save-section").hidden = false;
@@ -104,24 +149,7 @@ $("#place-search").addEventListener("submit", async (event) => {
   event.preventDefault();
   // The permission request must come straight from the click, before any other await.
   if (!(await allowCivicpatch())) return say("#place-status", "Searching needs permission to reach civicpatch.org.", true);
-  const query = $<HTMLInputElement>("#place-query").value.trim();
-  if (query === "") return;
-  say("#place-status", "Searching…");
-  try {
-    const found = await searchPlaces(query);
-    const options = found.map((p, index) => {
-      const label = document.createElement("label");
-      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "place", value: String(index) });
-      radio.addEventListener("change", () => { place = p; say("#place-status", `Place: ${p.name}.`); });
-      label.append(radio, ` ${p.name}`, p.within ? ` (${p.within})` : "");
-      return label;
-    });
-    $("#place-options").replaceChildren(...options);
-    $("#places").hidden = found.length === 0;
-    say("#place-status", found.length === 0 ? "No places match. Try another spelling." : `${found.length} found. Pick one.`);
-  } catch (error) {
-    say("#place-status", `The search failed: ${(error as Error).message}`, true);
-  }
+  await findPlaces($<HTMLInputElement>("#place-query").value.trim(), false);
 });
 
 // Builds the update from what's on the page now, checks it, and saves it: one step for the person.

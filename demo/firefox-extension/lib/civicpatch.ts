@@ -12,6 +12,11 @@ export async function allowCivicpatch(): Promise<boolean> {
   return (await browser.permissions.contains({ origins: [CIVICPATCH] })) || browser.permissions.request({ origins: [CIVICPATCH] });
 }
 
+/** Whether the person has already let the extension reach civicpatch.org, so a search needs no click. */
+export async function mayReachCivicpatch(): Promise<boolean> {
+  return browser.permissions.contains({ origins: [CIVICPATCH] });
+}
+
 export async function searchPlaces(query: string): Promise<Place[]> {
   const response = await fetch(searchUrl(query), { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`civicpatch's search answered ${response.status}`);
