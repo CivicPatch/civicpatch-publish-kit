@@ -10,7 +10,7 @@ export default defineContentScript({
   async main() {
     const picked = await startPicker(document);
     if (picked === null) return;
-    const pick: Pick = { html: snapshot(picked, location.href), url: location.href, title: document.title };
+    const pick: Pick = { html: snapshot(picked, document.baseURI), url: location.href, title: document.title };
     await browser.runtime.sendMessage({ type: "picked", pick });
   },
 });

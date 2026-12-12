@@ -46,10 +46,21 @@ async function write(path: string, text: string, type: string): Promise<void> {
  * Writes the update's file, then `datapackage.json`, then the stored copy: a save that fails part way leaves at
  * most a file nothing lists, never a list naming a file that isn't there.
  */
+async function storedPackage(folder: string): Promise<string | null> {
+  const key = storageKey(folder);
+  const stored = (await browser.storage.local.get(key))[key];
+  return typeof stored === "string" ? stored : null;
+}
+
+/** What saving would write, without writing: the update's file and the feed's datapackage.json after it. */
+export async function previewFeed(feed: FeedSettings, update: OrganizationRoster): Promise<{ added: Added; current: string | null }> {
+  const stored = await storedPackage(feed.folder);
+  return { added: addUpdate(stored, feed, update), current: stored };
+}
+
 export async function saveToFeed(feed: FeedSettings, update: OrganizationRoster): Promise<Added> {
   const key = storageKey(feed.folder);
-  const stored = (await browser.storage.local.get(key))[key];
-  const added = addUpdate(typeof stored === "string" ? stored : null, feed, update);
+  const added = addUpdate(await storedPackage(feed.folder), feed, update);
   if (added.kind !== "add") return added;
   // octet-stream, so Firefox keeps the .jsonl name instead of guessing an extension from the type.
   await write(feedPath(feed.folder, added.file), added.jsonl, "application/octet-stream");
