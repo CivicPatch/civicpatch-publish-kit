@@ -7,7 +7,7 @@ config_roots = ["sdks/python", "demo/simulator", "demo/firefox-extension"]
 
 [tasks.demo]
 depends = ["//demo/simulator:serve", "//demo/simulator:serve-site", "//demo/simulator:serve-uploads"]
-description = "Rebuild demo/site and serve it on :8767, the simulator on :8766, and an upload folder for feeds on :8768; on 127.0.0.1, or DEMO_HOST"
+description = "Rebuild demo/site and serve it on :8767, the simulator on :8766, and an upload folder for feeds on :8770; on 127.0.0.1, or DEMO_HOST"
 
 [tasks.extension]
 depends = ["//demo/firefox-extension:share"]

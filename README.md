@@ -93,10 +93,10 @@ marked A. Click one to read it; **Delete** takes it out of `datapackage.json` an
 doesn't take them off it; use **Delete**.
 
 To have the simulator read your feed as civicpatch would, put it on a file server. The demo has one: dufs,
-started by `mise run demo` on :8768, open to uploads (a re-upload replaces a file):
+started by `mise run demo` on :8770, open to uploads (a re-upload replaces a file):
 
-1. Open `http://<DEMO_HOST>:8768/` and upload your `civicpatch-feed/<folder>/` folder from your downloads.
-   It worked if `http://<DEMO_HOST>:8768/<folder>/datapackage.json` opens. That address is the feed's link.
+1. Open `http://<DEMO_HOST>:8770/` and upload your `civicpatch-feed/<folder>/` folder from your downloads.
+   It worked if `http://<DEMO_HOST>:8770/<folder>/datapackage.json` opens. That address is the feed's link.
 2. On the simulator's `/feeds` page, paste that link into **Add a feed by URL**, then **Poll now**. It
    worked if the poll lists your files' updates as accepted, and `/roster` shows the officials you saved.
 3. After another save, upload the folder again (the new `.jsonl` file and `datapackage.json`), then
