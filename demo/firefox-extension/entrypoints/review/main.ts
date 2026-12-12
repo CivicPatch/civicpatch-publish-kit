@@ -5,6 +5,7 @@ import { extract, MODEL } from "@/lib/claude";
 import { allowCivicpatch, searchPlaces } from "@/lib/civicpatch";
 import { toRecords, type UpdateRecord } from "@/lib/extract";
 import { toMarkdown } from "@/lib/markdown";
+import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromOrganization, type Place } from "@/lib/places";
 import { feedPath } from "@/lib/feed";
@@ -27,8 +28,7 @@ let records: UpdateRecord[] = [];
 let model = MODEL;
 let place: Place | null = null;
 
-const stored = await browser.storage.session.get(["pick", "preview"]);
-const pick = parsePick(stored.pick);
+const pick = parsePick((await browser.storage.session.get("pick")).pick);
 const markdown = pick ? toMarkdown(pick.html) : "";
 if (pick === null) {
   $("#source").textContent = "Nothing picked yet: open a council page, click the extension, then Pick officials.";
@@ -38,11 +38,8 @@ if (pick === null) {
   $("#source").append("From ", link, ".");
   $("#markdown").textContent = markdown;
   $("#source-url").textContent = pick.url;
-  // Only a JPEG the background captured: never the page's own HTML, which would run here with the extension's access.
-  if (typeof stored.preview === "string" && stored.preview.startsWith("data:image/jpeg")) {
-    $<HTMLImageElement>("#preview").src = stored.preview;
-    $("#preview-figure").hidden = false;
-  }
+  // In a frame sandboxed with nothing allowed: the page's HTML never runs with the extension's access.
+  $<HTMLIFrameElement>("#rendered").srcdoc = previewDocument(pick.html, pick.url);
 }
 
 function card(record: UpdateRecord, index: number): HTMLLIElement {
@@ -57,6 +54,14 @@ function card(record: UpdateRecord, index: number): HTMLLIElement {
     records = records.filter((_, i) => i !== index);
     renderRecords();
   });
+  // The photo itself, as well as its link below: an image is easier to check by eye. toRecords keeps only
+  // http(s) links.
+  if (record.image) {
+    const photo = Object.assign(document.createElement("img"), { src: record.image, alt: `Photo of ${record.name}`, loading: "lazy" });
+    photo.referrerPolicy = "no-referrer";
+    photo.className = "photo";
+    header.prepend(photo);
+  }
   header.append(name, remove);
   // Every field as plain text, links included: what the person sees is all that goes into the update
   // (security review 2026-12-08, E1).
