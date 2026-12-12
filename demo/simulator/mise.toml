@@ -1,9 +1,15 @@
 [tools]
 uv = "0.11"
+# Not in mise's registry; its GitHub releases.
+"github:sigoden/dufs" = "0.47"
 
 [tasks.serve]
 run = "uv run python server.py 8766 ${DEMO_HOST:-127.0.0.1}"
 description = "Serve the working document and the feeds page with Poll now on :8766; on 127.0.0.1, or DEMO_HOST"
+
+[tasks.serve-uploads]
+run = "mkdir -p ../uploads && dufs ../uploads --bind ${DEMO_HOST:-127.0.0.1} --port 8768 --allow-upload --allow-delete"
+description = "Serve demo/uploads on :8768 with uploads on: drop a feed folder in, then add its link on /feeds"
 
 [tasks.serve-site]
 depends = ["build"]
