@@ -2,7 +2,7 @@ import { followSystemTheme } from "@/lib/theme";
 import { browser } from "wxt/browser";
 import { cardRows } from "@/lib/cards";
 import { extract, MODEL } from "@/lib/claude";
-import { allowCivicpatch, mayReachCivicpatch, searchPlaces } from "@/lib/civicpatch";
+import { mayReachCivicpatch } from "@/lib/civicpatch";
 import { SYSTEM_PROMPT, toRecords, type UpdateRecord } from "@/lib/extract";
 import { loadPrompt, savePrompt } from "@/lib/prompt-store";
 import { diffRecords, type FieldLine, type Mark, type PersonDiff } from "@/lib/diff";
@@ -10,8 +10,9 @@ import { loadLast, saveLast, type LastSaved } from "@/lib/history-store";
 import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
-import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
-import { stateOf, STATES } from "@/lib/states";
+import { searchFromOrganization, type Place } from "@/lib/places";
+import { placePicker } from "@/lib/place-picker";
+import { placeFor } from "@/lib/place-choice";
 import { DATAPACKAGE, feedPath } from "@/lib/feed";
 import { feedEntries, type Entry, type EntryStatus } from "@/lib/feed-tree";
 import { jsonTokens, prettyJsonl } from "@/lib/json-view";
@@ -76,74 +77,18 @@ for (const [i, tab] of tabs.entries()) {
   });
 }
 
-const placeName = (p: Place): string => `${p.name}${p.within ? ` (${p.within})` : ""}`;
-
-/** The chosen place shows as the checked match; the status only says where an automatic choice came from. */
-function choose(p: Place, note = ""): void {
-  place = p;
+/** The place: chosen in the popup for this page, else guessed from its address; the person can change it. */
+const picker = placePicker($("#place-picker"), (chosen) => {
+  place = chosen;
   stale();
   void compareWithLast();
-  say("#place-status", note);
-}
-
-let searching: AbortController | null = null;
-
-const stateBox = $<HTMLSelectElement>("#place-state");
-stateBox.append(...STATES.map(([code, name]) => new Option(name, code)));
-
-/**
- * Searches civicpatch's places, in the chosen state if there is one, and lists them; one match is chosen at once,
- * and its state shown, the person can still change either.
- */
-async function findPlaces(query: string, fromAddress = false): Promise<void> {
-  searching?.abort();
-  const state = stateBox.value;
-  if (query === "" && state === "") return;
-  const mine = (searching = new AbortController());
-  place = null;
-  $("#place-spinner").hidden = false;
-  $("#places").setAttribute("aria-busy", "true");
-  say("#place-status", "Searching…");
-  try {
-    const found = await searchPlaces(query, state, mine.signal);
-    const options = found.map((p) => {
-      const label = document.createElement("label");
-      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "place" });
-      radio.addEventListener("change", () => choose(p));
-      label.append(radio, ` ${placeName(p)}`);
-      return { label, radio };
-    });
-    $("#place-options").replaceChildren(...options.map((o) => o.label));
-    $("#places").hidden = found.length === 0;
-    if (found.length === 1) {
-      options[0]!.radio.checked = true;
-      choose(found[0]!, fromAddress ? "From the page address." : "");
-      stateBox.value = stateOf(found[0]!.ocdid) ?? stateBox.value;
-    } else {
-      const where = state ? ` in ${stateBox.selectedOptions[0]!.text}` : "";
-      say("#place-status", found.length === 0 ? `No match${query ? ` for "${query}"` : ""}${where}.` : `${found.length} matches${where}.`);
-    }
-  } catch (error) {
-    if (mine.signal.aborted) return;
-    say("#place-status", `Search failed: ${(error as Error).message}`, true);
-  } finally {
-    if (searching === mine) {
-      $("#place-spinner").hidden = true;
-      $("#places").removeAttribute("aria-busy");
-    }
-  }
-}
-
-// Guess the place from the page's address straight away, if Firefox already lets the extension reach civicpatch.org;
-// otherwise the first search waits for a click, which is what Firefox asks permission from.
+});
 if (pick !== null) {
-  const guess = searchFromAddress(pick.url);
-  $<HTMLInputElement>("#place-query").value = guess;
-  if (await mayReachCivicpatch()) void findPlaces(guess, true);
-  else say("#place-status", "Press Search once to allow civicpatch.org.");
+  const chosen = await placeFor(pick.url);
+  if (chosen !== null) picker.show(chosen, "Chosen in the popup.");
+  else await picker.guess(pick.url);
 }
 
-// Search as the person types, once civicpatch.org is allowed; a pause of 250 ms ends a word.
 // The prompt: editable, kept between pages, Default puts it back.
 const promptBox = $<HTMLTextAreaElement>("#prompt");
 const showPromptState = (): void => { $("#prompt-state").textContent = promptBox.value === SYSTEM_PROMPT ? "(default)" : "(edited)"; };
@@ -154,18 +99,6 @@ $("#prompt-default").addEventListener("click", () => {
   promptBox.value = SYSTEM_PROMPT;
   showPromptState();
   void savePrompt(SYSTEM_PROMPT);
-});
-
-let typing: ReturnType<typeof setTimeout> | undefined;
-stateBox.addEventListener("change", async () => {
-  if (!(await allowCivicpatch())) return say("#place-status", "Needs permission to reach civicpatch.org.", true);
-  clearTimeout(typing);
-  await findPlaces($<HTMLInputElement>("#place-query").value.trim());
-});
-$("#place-query").addEventListener("input", () => {
-  clearTimeout(typing);
-  const query = $<HTMLInputElement>("#place-query").value.trim();
-  typing = setTimeout(async () => { if (await mayReachCivicpatch()) void findPlaces(query); }, 250);
 });
 
 const MARK_CLASS: Record<Mark, string> = { "+": "plus", "-": "minus", "~": "tilde", " ": "" };
@@ -180,9 +113,9 @@ function markOf(mark: Mark): Node[] {
 
 /**
  * One card: the person's fields under their names in the update format, each marked against the last save when
- * there is one. `record` is null for someone only the last save had: no photo, nothing to remove.
+ * there is one. `record` is null for someone only the last save had: no photo.
  */
-function card(person: PersonDiff, record: UpdateRecord | null, index: number): HTMLLIElement {
+function card(person: PersonDiff, record: UpdateRecord | null): HTMLLIElement {
   const item = Object.assign(document.createElement("li"), { className: `card ${MARK_CLASS[person.mark]}` });
   const header = Object.assign(document.createElement("div"), { className: "card-head" });
   const name = document.createElement("h4");
@@ -201,15 +134,6 @@ function card(person: PersonDiff, record: UpdateRecord | null, index: number): H
     header.append(photo);
   }
   header.append(name);
-  if (record !== null) {
-    const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove" });
-    remove.setAttribute("aria-label", `Remove ${record.name}, ${record.label}`);
-    remove.addEventListener("click", () => {
-      records = records.filter((_, i) => i !== index);
-      renderRecords();
-    });
-    header.append(remove);
-  }
   // Every field as plain text, links included: what the person sees is all that goes into the update
   // (security review 2026-12-08, E1).
   const fields = document.createElement("dl");
@@ -235,11 +159,12 @@ const unmarked = (record: UpdateRecord): PersonDiff =>
 function renderRecords(): void {
   const diff = last === null ? null : diffRecords(last.records, records);
   $("#officials").replaceChildren(
-    ...records.map((record, i) => card(diff?.records[i] ?? unmarked(record), record, i)),
-    ...(diff?.gone ?? []).map((person) => card(person, null, -1)),
+    ...records.map((record, i) => card(diff?.records[i] ?? unmarked(record), record)),
+    ...(diff?.gone ?? []).map((person) => card(person, null)),
   );
   $("#officials").classList.toggle("compared", diff !== null);
-  $("#since").textContent = last === null ? "" : `Against your save of ${last.time.slice(0, 10)}: + now only, − previous only, ~ changed.`;
+  // + now only, - previous only, ~ changed: the signs are spelled out for screen readers on each line.
+  $("#since").textContent = last === null ? "nothing saved yet" : `save of ${last.time.slice(0, 10)}`;
   stale();
   say("#read-status", `${records.length} officials.`);
 }
@@ -264,24 +189,16 @@ $("#read").addEventListener("click", async () => {
   records = toRecords(outcome.extraction, pick.url);
   model = outcome.model;
   renderRecords();
-  $<HTMLInputElement>("#organization").value = outcome.extraction.organization_label;
+  $("#organization").textContent = outcome.extraction.organization_label;
   // No place yet: try again with the organization's name, which is often clearer than the address.
   if (place === null && (await mayReachCivicpatch())) {
     const query = searchFromOrganization(outcome.extraction.organization_label);
-    $<HTMLInputElement>("#place-query").value = query;
-    void findPlaces(query);
+    picker.setQuery(query);
+    void picker.search(query);
   }
   $("#check-section").hidden = false;
   $("#save-section").hidden = false;
   await showFeed();
-});
-
-$("#place-search").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  // The permission request must come straight from the click, before any other await.
-  if (!(await allowCivicpatch())) return say("#place-status", "Needs permission to reach civicpatch.org.", true);
-  clearTimeout(typing);
-  await findPlaces($<HTMLInputElement>("#place-query").value.trim());
 });
 
 /** Anything the update is made from changed: what's on show can be saved again. */
@@ -340,7 +257,6 @@ async function select(file: string): Promise<void> {
   $("#delete").hidden = file === DATAPACKAGE;
   say("#viewer-status", "");
 }
-$("#organization").addEventListener("input", stale);
 $("#human").addEventListener("change", stale);
 
 $("#copy").addEventListener("click", async () => {
@@ -365,7 +281,7 @@ $("#delete").addEventListener("click", async () => {
 /** Accepting the cards: builds the update from them, checks it against the schema, and adds it to the feed. */
 $("#save").addEventListener("click", async () => {
   const settings = await loadSettings();
-  const organizationLabel = $<HTMLInputElement>("#organization").value.trim();
+  const organizationLabel = ($("#organization").textContent ?? "").trim();
   const found = problems(settings);
   const missing = [
     records.length === 0 && "at least one official",
