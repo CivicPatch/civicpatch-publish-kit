@@ -28,14 +28,18 @@
         </fieldset>
       </section>
 
-      <details open>
-        <summary>Picked HTML</summary>
-        <iframe id="rendered" sandbox="" referrerpolicy="no-referrer" title="Picked HTML"></iframe>
-      </details>
-      <details open>
-        <summary>Markdown sent to Claude</summary>
-        <pre id="markdown" tabindex="0"></pre>
-      </details>
+      <div class="picked">
+        <div role="tablist" aria-label="Picked">
+          <button type="button" role="tab" id="tab-html" aria-controls="panel-html" aria-selected="true">HTML</button>
+          <button type="button" role="tab" id="tab-markdown" aria-controls="panel-markdown" aria-selected="false" tabindex="-1">Markdown</button>
+        </div>
+        <div role="tabpanel" id="panel-html" aria-labelledby="tab-html">
+          <iframe id="rendered" sandbox="" referrerpolicy="no-referrer" title="Picked HTML"></iframe>
+        </div>
+        <div role="tabpanel" id="panel-markdown" aria-labelledby="tab-markdown" hidden>
+          <pre id="markdown" tabindex="0"></pre>
+        </div>
+      </div>
 
       <section aria-labelledby="read-heading">
         <h2 id="read-heading">1. Read</h2>
@@ -61,14 +65,17 @@
         <p class="help">Remove anyone who shouldn't be there. <code>source_url</code> for all: <span id="source-url"></span></p>
         <p id="since" class="help"></p>
         <ul id="officials" class="cards" aria-labelledby="officials-heading"></ul>
+        <label class="check"><input id="human" type="checkbox" aria-describedby="human-help" /> I checked every official myself</label>
+        <p id="human-help" class="help">Marks scrape as human-reviewed.</p>
+        <div class="actions">
+          <button id="save" type="button">Save &amp; accept</button>
+          <span id="save-spinner" class="spinner" hidden></span>
+        </div>
+        <p id="save-status" role="status"></p>
       </section>
 
       <section aria-labelledby="save-heading" id="save-section" hidden>
-        <h2 id="save-heading">3. Output</h2>
-        <label class="check"><input id="human" type="checkbox" aria-describedby="human-help" /> I checked every official myself</label>
-        <p id="human-help" class="help">Skips civicpatch's review. Leave off unless true.</p>
-        <div class="actions"><button id="build" type="button">Build JSONL</button></div>
-        <p id="build-status" role="status"></p>
+        <h2 id="save-heading">3. Feed</h2>
         <div class="explorer">
           <div class="tree">
             <h3 id="tree-heading"><span class="visually-hidden">Files in </span><code id="folder"></code></h3>
@@ -85,11 +92,6 @@
             <p id="viewer-status" role="status"></p>
           </div>
         </div>
-        <div class="actions">
-          <button id="save" type="button" disabled>Add to my feed</button>
-          <span id="save-spinner" class="spinner" hidden></span>
-        </div>
-        <p id="save-status" role="status"></p>
       </section>
     </main>
     <script type="module" src="./main.ts"></script>

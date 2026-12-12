@@ -85,10 +85,10 @@ Once, in Firefox:
    `creyton`) and **Save**. It worked if no field shows a problem.
 
 Then on a council page: the extension's button, **Pick officials**, click the block that lists them, and
-follow the review tab's three steps: **Read**; check the organization, the place and each official's card;
-then **Build JSONL** and **Add to my feed**. Step 3 lists the feed's files: the new one on top (U until added),
-earlier ones below. Click one to read it; **Delete** takes it out of `datapackage.json` and Downloads. It worked
-if it says "Added: civicpatch-feed/<folder>/…", and that folder in your downloads holds the `.jsonl` file and a
+follow the review tab's three steps: **Read**; check the organization, the place and each official's card,
+then **Save & accept**, which builds the update and saves it; step 3 lists the feed's files, the new one on top
+marked A. Click one to read it; **Delete** takes it out of `datapackage.json` and Downloads. It worked if it says
+"Saved: civicpatch-feed/<folder>/…", and that folder in your downloads holds the `.jsonl` file and a
 `datapackage.json` listing it. The extension's list is the record: deleting files from the folder by hand
 doesn't take them off it; use **Delete**.
 

@@ -63,12 +63,6 @@ async function storedPackage(folder: string): Promise<string | null> {
   return typeof stored === "string" ? stored : null;
 }
 
-/** What saving would write, without writing: the update's file and the feed's datapackage.json after it. */
-export async function previewFeed(feed: FeedSettings, update: OrganizationRoster): Promise<{ added: Added; current: string | null }> {
-  const stored = await storedPackage(feed.folder);
-  return { added: addUpdate(stored, feed, update), current: stored };
-}
-
 /** The feed's stored `datapackage.json`, and the files it lists, oldest first. */
 export async function readFeed(folder: string): Promise<{ text: string | null; files: string[] | { reason: string } }> {
   const text = await storedPackage(folder);

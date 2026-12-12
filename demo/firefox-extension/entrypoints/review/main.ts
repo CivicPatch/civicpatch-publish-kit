@@ -11,10 +11,10 @@ import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
-import { DATAPACKAGE, feedPath, type Added } from "@/lib/feed";
+import { DATAPACKAGE, feedPath } from "@/lib/feed";
 import { feedEntries, type Entry, type EntryStatus } from "@/lib/feed-tree";
 import { jsonTokens, prettyJsonl } from "@/lib/json-view";
-import { deleteFromFeed, previewFeed, readFeed, readFeedFile, saveToFeed } from "@/lib/save-feed";
+import { deleteFromFeed, readFeed, readFeedFile, saveToFeed } from "@/lib/save-feed";
 import { problems } from "@/lib/settings";
 import { loadSettings } from "@/lib/settings-store";
 import { buildRoster, type OrganizationRoster } from "@/lib/update";
@@ -32,11 +32,8 @@ const say = (selector: string, text: string, problem = false): void => {
 let records: UpdateRecord[] = [];
 let model = MODEL;
 let place: Place | null = null;
-let built: OrganizationRoster | null = null;
 /** The last update saved for this place and page, if any: what this read is compared with. */
 let last: LastSaved | null = null;
-/** What Build would add: the new file and datapackage.json after it. */
-let pending: Extract<Added, { kind: "add" }> | null = null;
 /** Files saved since this tab opened: highlighted in the list. */
 const addedHere = new Set<string>();
 let selected: string | null = null;
@@ -55,6 +52,27 @@ if (pick === null) {
   $("#source-url").textContent = pick.url;
   // In a frame sandboxed with nothing allowed: the page's HTML never runs with the extension's access.
   $<HTMLIFrameElement>("#rendered").srcdoc = previewDocument(pick.html, pick.url);
+}
+
+/** The pick's two views, HTML and Markdown, as tabs: arrow keys move between them. */
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+function showTab(tab: HTMLButtonElement): void {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(`#${t.getAttribute("aria-controls")}`).hidden = !on;
+  }
+}
+for (const [i, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => showTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length]!;
+    showTab(next);
+    next.focus();
+  });
 }
 
 const placeName = (p: Place): string => `${p.name}${p.within ? ` (${p.within})` : ""}`;
@@ -251,20 +269,14 @@ $("#place-search").addEventListener("submit", async (event) => {
   await findPlaces($<HTMLInputElement>("#place-query").value.trim());
 });
 
-/** Anything the update is made from changed: the built output no longer matches it. */
+/** Anything the update is made from changed: what's on show can be saved again. */
 function stale(): void {
-  built = null;
-  if (pending !== null) {
-    pending = null;
-    if (selected !== DATAPACKAGE) selected = null;
-    void showFeed();
-  }
-  $<HTMLButtonElement>("#save").disabled = true;
-  say("#build-status", "");
+  $<HTMLButtonElement>("#save").disabled = false;
+  say("#save-status", "");
 }
 
-const MARK: Record<EntryStatus, string> = { pending: "U", added: "A", modified: "M", saved: "" };
-const MARK_NAME: Record<EntryStatus, string> = { pending: "not saved yet", added: "added", modified: "changes when added", saved: "" };
+const MARK: Record<EntryStatus, string> = { added: "A", saved: "" };
+const MARK_NAME: Record<EntryStatus, string> = { added: "added", saved: "" };
 
 function treeRow(entry: Entry): HTMLLIElement {
   const row = document.createElement("li");
@@ -288,8 +300,8 @@ async function showFeed(): Promise<void> {
   const feed = await readFeed(folder);
   $("#folder").textContent = feedPath(folder, "");
   if (!Array.isArray(feed.files)) say("#viewer-status", `Stored datapackage.json is unusable (${feed.files.reason}).`, true);
-  const entries = feedEntries(Array.isArray(feed.files) ? feed.files : [], pending?.file ?? null, addedHere);
-  if (selected === null || !entries.some((e) => e.file === selected)) selected = pending?.file ?? entries[1]?.file ?? DATAPACKAGE;
+  const entries = feedEntries(Array.isArray(feed.files) ? feed.files : [], addedHere);
+  if (selected === null || !entries.some((e) => e.file === selected)) selected = entries[1]?.file ?? DATAPACKAGE;
   $("#tree").replaceChildren(...entries.map(treeRow));
   await select(selected);
 }
@@ -301,54 +313,20 @@ async function select(file: string): Promise<void> {
     b.toggleAttribute("aria-current", b.querySelector(".name")?.textContent === file);
   }
   const { folder } = await loadSettings();
-  const isPending = pending !== null && file === pending.file;
-  let text: string | null;
-  if (file === DATAPACKAGE) text = pending?.datapackage ?? (await readFeed(folder)).text;
-  else text = isPending ? pending!.jsonl : (await readFeedFile(folder, file))?.jsonl ?? null;
+  const text = file === DATAPACKAGE ? (await readFeed(folder)).text : (await readFeedFile(folder, file))?.jsonl ?? null;
   shown = text ?? "";
   $("#viewer-name").textContent = file;
-  $("#viewer-note").textContent = isPending ? "not saved yet"
-    : file === DATAPACKAGE ? (pending !== null ? "after adding" : "lists every file, oldest first") : "one CloudEvent per line";
+  $("#viewer-note").textContent = file === DATAPACKAGE ? "lists every file, oldest first" : "one CloudEvent per line";
   const view = text === null ? [] : jsonTokens(file === DATAPACKAGE ? text.trimEnd() : prettyJsonl(text));
   $("#viewer").replaceChildren(...(text === null
     ? [file === DATAPACKAGE ? "Nothing saved yet." : "Not kept: saved before the extension kept copies."]
     : view.map((t) => t.kind === "space" || t.kind === "punctuation" ? t.text : Object.assign(document.createElement("span"), { className: `j-${t.kind}`, textContent: t.text }))));
   $<HTMLButtonElement>("#copy").disabled = text === null;
-  $("#delete").hidden = file === DATAPACKAGE || isPending;
+  $("#delete").hidden = file === DATAPACKAGE;
   say("#viewer-status", "");
 }
 $("#organization").addEventListener("input", stale);
 $("#human").addEventListener("change", stale);
-
-$("#build").addEventListener("click", async () => {
-  const settings = await loadSettings();
-  const organizationLabel = $<HTMLInputElement>("#organization").value.trim();
-  const found = problems(settings);
-  const missing = [
-    records.length === 0 && "at least one official",
-    organizationLabel === "" && "organization_label",
-    place === null && "the place",
-    found.website && "website (Settings)",
-    (found.folder || found.publisherName || found.contactName || found.contactEmail) && "feed settings",
-  ].filter(Boolean);
-  if (missing.length > 0) return say("#build-status", `Missing: ${missing.join(", ")}.`, true);
-  const human = $<HTMLInputElement>("#human").checked;
-  const update = await buildRoster({
-    source: settings.website, subject: place!.ocdid, organizationLabel, records, time: new Date(),
-    agent: human ? { type: "human" } : { type: "bot", model },
-  });
-  const wrong = checkUpdate(update);
-  if (wrong.length > 0) return say("#build-status", `Fails the schema: ${wrong.join("; ")}`, true);
-  const { added } = await previewFeed(settings, update);
-  built = update;
-  pending = added.kind === "add" ? added : null;
-  selected = pending?.file ?? selected;
-  await showFeed();
-  say("#build-status", added.kind === "already-listed" ? `Already in your feed as ${added.file}.`
-    : added.kind === "unreadable" ? `Stored datapackage.json is unusable (${added.reason}).` : "");
-  $<HTMLButtonElement>("#save").disabled = added.kind !== "add";
-  say("#save-status", "");
-});
 
 $("#copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText(shown);
@@ -369,21 +347,37 @@ $("#delete").addEventListener("click", async () => {
   say("#viewer-status", outcome.kind === "deleted" ? `Deleted ${file}.` : `Unlisted ${file}; delete the file in Downloads yourself.`);
 });
 
+/** Accepting the cards: builds the update from them, checks it against the schema, and adds it to the feed. */
 $("#save").addEventListener("click", async () => {
-  if (built === null) return;
   const settings = await loadSettings();
+  const organizationLabel = $<HTMLInputElement>("#organization").value.trim();
+  const found = problems(settings);
+  const missing = [
+    records.length === 0 && "at least one official",
+    organizationLabel === "" && "organization_label",
+    place === null && "the place",
+    found.website && "website (Settings)",
+    (found.folder || found.publisherName || found.contactName || found.contactEmail) && "feed settings",
+  ].filter(Boolean);
+  if (missing.length > 0) return say("#save-status", `Missing: ${missing.join(", ")}.`, true);
+  const human = $<HTMLInputElement>("#human").checked;
+  const update = await buildRoster({
+    source: settings.website, subject: place!.ocdid, organizationLabel, records, time: new Date(),
+    agent: human ? { type: "human" } : { type: "bot", model },
+  });
+  const wrong = checkUpdate(update);
+  if (wrong.length > 0) return say("#save-status", `Fails the schema: ${wrong.join("; ")}`, true);
   $<HTMLButtonElement>("#save").disabled = true;
   $("#save-spinner").hidden = false;
   say("#save-status", "Saving…");
   try {
-    const outcome = await saveToFeed(settings, built);
+    const outcome = await saveToFeed(settings, update);
     if (outcome.kind === "add") {
       addedHere.add(outcome.file);
-      pending = null;
       selected = outcome.file;
       await showFeed();
-      say("#save-status", `Added: ${feedPath(settings.folder, outcome.file)}`);
-      if (pick !== null) await saveLast(built.subject, pick.url, { time: built.time, records: built.data.records });
+      say("#save-status", `Saved: ${feedPath(settings.folder, outcome.file)}`);
+      if (pick !== null) await saveLast(update.subject, pick.url, { time: update.time, records: update.data.records });
     }
     else if (outcome.kind === "already-listed") say("#save-status", `Already in your feed as ${outcome.file}.`);
     else say("#save-status", `Not saved: stored datapackage.json is unusable (${outcome.reason}).`, true);
