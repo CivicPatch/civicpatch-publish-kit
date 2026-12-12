@@ -17,8 +17,8 @@ export async function mayReachCivicpatch(): Promise<boolean> {
   return browser.permissions.contains({ origins: [CIVICPATCH] });
 }
 
-export async function searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]> {
-  const response = await fetch(searchUrl(query), { headers: { Accept: "application/json" }, signal });
+export async function searchPlaces(query: string, state: string, signal?: AbortSignal): Promise<Place[]> {
+  const response = await fetch(searchUrl(query, state), { headers: { Accept: "application/json" }, signal });
   if (!response.ok) throw new Error(`civicpatch's search answered ${response.status}`);
   return parseSearch(await response.json());
 }

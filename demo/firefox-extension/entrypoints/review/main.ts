@@ -11,6 +11,7 @@ import { toMarkdown } from "@/lib/markdown";
 import { previewDocument } from "@/lib/preview";
 import { parsePick, type Pick } from "@/lib/pick";
 import { searchFromAddress, searchFromOrganization, type Place } from "@/lib/places";
+import { stateOf, STATES } from "@/lib/states";
 import { DATAPACKAGE, feedPath } from "@/lib/feed";
 import { feedEntries, type Entry, type EntryStatus } from "@/lib/feed-tree";
 import { jsonTokens, prettyJsonl } from "@/lib/json-view";
@@ -87,17 +88,24 @@ function choose(p: Place, note = ""): void {
 
 let searching: AbortController | null = null;
 
-/** Searches civicpatch's places and lists them; one match is chosen at once, the person can still change it. */
+const stateBox = $<HTMLSelectElement>("#place-state");
+stateBox.append(...STATES.map(([code, name]) => new Option(name, code)));
+
+/**
+ * Searches civicpatch's places, in the chosen state if there is one, and lists them; one match is chosen at once,
+ * and its state shown, the person can still change either.
+ */
 async function findPlaces(query: string, fromAddress = false): Promise<void> {
   searching?.abort();
-  if (query === "") return;
+  const state = stateBox.value;
+  if (query === "" && state === "") return;
   const mine = (searching = new AbortController());
   place = null;
   $("#place-spinner").hidden = false;
   $("#places").setAttribute("aria-busy", "true");
   say("#place-status", "Searching…");
   try {
-    const found = await searchPlaces(query, mine.signal);
+    const found = await searchPlaces(query, state, mine.signal);
     const options = found.map((p) => {
       const label = document.createElement("label");
       const radio = Object.assign(document.createElement("input"), { type: "radio", name: "place" });
@@ -110,8 +118,10 @@ async function findPlaces(query: string, fromAddress = false): Promise<void> {
     if (found.length === 1) {
       options[0]!.radio.checked = true;
       choose(found[0]!, fromAddress ? "From the page address." : "");
+      stateBox.value = stateOf(found[0]!.ocdid) ?? stateBox.value;
     } else {
-      say("#place-status", found.length === 0 ? `No match for "${query}".` : `${found.length} matches.`);
+      const where = state ? ` in ${stateBox.selectedOptions[0]!.text}` : "";
+      say("#place-status", found.length === 0 ? `No match${query ? ` for "${query}"` : ""}${where}.` : `${found.length} matches${where}.`);
     }
   } catch (error) {
     if (mine.signal.aborted) return;
@@ -147,6 +157,11 @@ $("#prompt-default").addEventListener("click", () => {
 });
 
 let typing: ReturnType<typeof setTimeout> | undefined;
+stateBox.addEventListener("change", async () => {
+  if (!(await allowCivicpatch())) return say("#place-status", "Needs permission to reach civicpatch.org.", true);
+  clearTimeout(typing);
+  await findPlaces($<HTMLInputElement>("#place-query").value.trim());
+});
 $("#place-query").addEventListener("input", () => {
   clearTimeout(typing);
   const query = $<HTMLInputElement>("#place-query").value.trim();
