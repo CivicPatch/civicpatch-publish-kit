@@ -1,3 +1,4 @@
 {
-    "basedpyright.disableLanguageServices": true
+    "basedpyright.disableLanguageServices": true,
+    "python.defaultInterpreterPath": "${workspaceFolder}/demo/roster-comparison/.venv/bin/python"
 }
