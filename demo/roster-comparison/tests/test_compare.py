@@ -8,9 +8,10 @@ from civic_schemas.shared.review import Review, ReviewKind
 from civic_schemas.shared.source import Source
 
 from compare import Files, compare_place, statewide
-from model import FieldRow, Place, PlaceComparison, Unfetched, Value
+from model import ABOUT_FIELDS, DATE_FIELDS, PERSON_FIELDS, FieldRow, Place, PlaceComparison, Unfetched, Value
 from publishers.membership import Membership
-from publishers.rosters import Roster, metadata, person_id, post_id, sourcing, web_url
+from publishers.rosters import Roster, person_id, post_id, sourcing, web_url
+from schema_table import MODELS
 
 PLACE = Place(geoid="0600001", ocdid="ocd-jurisdiction/country:us/state:ca/place:x/government", name="X")
 PUBLISHERS = ("creyton", "civicpatch", "jurisdictional")
@@ -143,51 +144,57 @@ def test_every_email_and_phone_is_compared_in_any_order():
         return row_of(compare([org((a, "Mayor"))], [org((b, "Mayor"))]), field).states[:2]
 
     one, two = "a@x.gov", "b@x.gov"
-    assert both(person("Ana Silva", emails=(one, two)), person("Ana Silva", emails=("B@x.gov", one)), "email") == ("filled", "filled")
-    assert both(person("Ana Silva", emails=(one, two)), person("Ana Silva", emails=(two,)), "email") == ("filled", "filled")
-    assert both(person("Ana Silva", emails=("a.b@x.gov",)), person("Ana Silva", emails=("a-b@x.gov",)), "email") == ("differs", "differs")
-    assert both(person("Ana Silva", phones=("(707) 555-0100",)), person("Ana Silva", phones=("707.555.0100",)), "phone") == ("filled", "filled")
+    assert both(person("Ana Silva", emails=(one, two)), person("Ana Silva", emails=("B@x.gov", one)), "Person.contact_details: email") == ("filled", "filled")
+    assert both(person("Ana Silva", emails=(one, two)), person("Ana Silva", emails=(two,)), "Person.contact_details: email") == ("filled", "filled")
+    assert both(person("Ana Silva", emails=("a.b@x.gov",)), person("Ana Silva", emails=("a-b@x.gov",)), "Person.contact_details: email") == ("differs", "differs")
+    assert both(person("Ana Silva", phones=("(707) 555-0100",)), person("Ana Silva", phones=("707.555.0100",)), "Person.contact_details: voice") == ("filled", "filled")
 
 
 def test_dates_are_compared_within_a_membership_never_across_a_persons_posts():
-    vice, member = org((ANA, "Vice Mayor"), name="Officers", partial_valid_from="2025"), org((ANA, "Member"), partial_valid_from="2022")
-    cmp = compare([vice, member], [org((ANA, "Member"), partial_valid_from="2022")])
-    assert row_of(cmp, "start, Member").states[:2] == ("filled", "filled")
-    assert row_of(cmp, "start, Vice Mayor").values[0] == (Value("2025"),)
-    cmp = compare([org((ANA, "Member"), partial_valid_from="2022")], [org((ANA, "Member"), partial_valid_from="2020")])
-    assert row_of(cmp, "start").states[:2] == ("differs", "differs") and cmp.rows[0].agreed
+    vice, member = org((ANA, "Vice Mayor"), name="Officers", partial_term_start_date="2025"), org((ANA, "Member"), partial_term_start_date="2022")
+    cmp = compare([vice, member], [org((ANA, "Member"), partial_term_start_date="2022")])
+    assert row_of(cmp, "Membership.partial_term_start_date, Member").states[:2] == ("filled", "filled")
+    assert row_of(cmp, "Membership.partial_term_start_date, Vice Mayor").values[0] == (Value("2025"),)
+    cmp = compare([org((ANA, "Member"), partial_term_start_date="2022")], [org((ANA, "Member"), partial_term_start_date="2020")])
+    assert row_of(cmp, "Membership.partial_term_start_date").states[:2] == ("differs", "differs") and cmp.rows[0].agreed
 
 
 def test_a_value_only_one_publisher_gives_is_extra_and_a_link_never_differs():
     cmp = compare([org((person("Ana Silva", emails=("a@x.gov",), links=[{"url": "https://a.gov"}]), "Mayor"))],
                   [org((person("Ana Silva", links=[{"url": "https://b.gov"}]), "Mayor"))])
-    assert row_of(cmp, "email").states == ("extra", "never", "absent")
-    assert row_of(cmp, "link").states == ("filled", "filled", "absent")
-    assert (cmp.extra["creyton"]["email"], cmp.extra["civicpatch"]["email"]) == (1, 0)
+    assert row_of(cmp, "Person.contact_details: email").states == ("extra", "never", "absent")
+    assert row_of(cmp, "Person.links").states == ("filled", "filled", "absent")
+    assert (cmp.extra["creyton"]["Person.contact_details: email"], cmp.extra["civicpatch"]["Person.contact_details: email"]) == (1, 0)
 
 
 def test_left_blank_never_offered_and_never_fetched_are_told_apart():
     bo, ana = (person("Bo Li", emails=("bo@x.gov",)), "Member"), person("Ana Silva", emails=("a@x.gov",))
     cmp = compare([org((ana, "Member"), bo)], [org((ANA, "Member"), bo)], [org((ANA, "Member"))],
-                  unfetched=Unfetched(frozenset({"email"}), frozenset({ANA.id})))
-    assert row_of(cmp, "email").states == ("extra", "empty", "unfetched")
-    assert row_of(cmp, "email", "Bo Li").states == ("filled", "filled", "absent")
+                  unfetched=Unfetched(frozenset({"Person.contact_details: email"}), frozenset({ANA.id})))
+    assert row_of(cmp, "Person.contact_details: email").states == ("extra", "empty", "unfetched")
+    assert row_of(cmp, "Person.contact_details: email", "Bo Li").states == ("filled", "filled", "absent")
     cmp = compare([org((ana, "Member"), bo)], [org((ANA, "Member"), bo)], [org((ANA, "Member"))])
-    assert row_of(cmp, "email").states == ("extra", "empty", "never")
+    assert row_of(cmp, "Person.contact_details: email").states == ("extra", "empty", "never")
 
 
-def test_checks_dates_and_confidence_are_shown_and_never_counted():
-    day = datetime(2026, 12, 1, tzinfo=UTC)
+def test_checks_and_the_dates_of_each_record_are_shown_and_never_counted():
+    day, later = datetime(2026, 12, 1, tzinfo=UTC), datetime(2026, 12, 9, tzinfo=UTC)
     review = Review(kind=ReviewKind.COMMENT, reviewer="Cy", reviewer_type="human_researched", created_at=day, field="name", code="confirmed")
     ana = person("Ana Silva", reviews=[review], updated_at=day, image={"url": "https://x.gov/a.jpg"})
-    cmp = compare([org((ana, "Member"), accurate_asof=day, metadata=metadata(confidence="MEDIUM"), url="https://x.gov/c")],
-                  [org((ANA, "Member"), metadata=metadata(confidence="HIGH"))])
-    assert row_of(cmp, "checked by").values[0] == (Value("Cy", "", "human_researched", "2026-12-01 name, confirmed"),)
-    assert [row_of(cmp, f).values[0] for f in ("record changed", "verified", "confidence")] == [
-        (Value("2026-12-01"),), (Value("2026-12-01"),), (Value("MEDIUM"),)]
-    assert {row_of(cmp, f).states[0] for f in ("checked by", "record changed", "verified", "confidence", "sources")} == {"filled"}
-    assert row_of(cmp, "confidence").values[1] == ()
-    assert cmp.extra["creyton"] == {"email": 0, "phone": 0, "link": 0, "image": 1, "start": 0, "term end": 0, "left": 0}
+    cmp = compare([org((ana, "Member"), accurate_asof=day, updated_at=later, url="https://x.gov/c")], [org((ANA, "Member"))])
+    assert row_of(cmp, "Person.reviews").values[0] == (Value("Cy", "", "human_researched", "2026-12-01 name, confirmed"),)
+    assert [row_of(cmp, f).values[0] for f in ("Person.updated_at", "Membership.updated_at", "Membership.accurate_asof")] == [
+        (Value("2026-12-01"),), (Value("2026-12-09"),), (Value("2026-12-01"),)]
+    shown = {row.field: row.states[0] for row in cmp.rows[0].fields}
+    assert {f: state for f, state in shown.items() if f in ABOUT_FIELDS} == dict.fromkeys(
+        ("Person.updated_at", "Membership.updated_at", "Membership.accurate_asof", "Person.reviews", "Membership.sourcing"), "filled")
+    assert {f for f, n in cmp.extra["creyton"].items() if n} == {"Person.image"}
+
+
+def test_every_field_compared_is_one_the_schema_or_our_subclass_has():
+    for field in (*PERSON_FIELDS, *DATE_FIELDS, *ABOUT_FIELDS):
+        record, _, name = field.partition(".")
+        assert name.partition(":")[0] in MODELS[record].model_fields, field
 
 
 def test_a_post_with_fewer_people_than_it_is_for_is_vacant():

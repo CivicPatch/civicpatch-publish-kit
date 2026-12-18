@@ -246,14 +246,14 @@ def leadership_post(role: Row) -> Post:
 
 
 def leadership_membership(role: Row, organization: Organization, evidence: dict[str, Row]) -> Membership:
-    title, when = text(role["role_title"]), dates(text(role["valid_from"]), term_end=text(role["valid_to"]))
+    title, when = text(role["role_title"]), dates(term_start=text(role["valid_from"]), term_end=text(role["valid_to"]))
     return Membership(
         person_id=person_id("creyton", text(role["person_id"])),
         organization_id=organization.id,
         post_id=post_id(organization, title),
         role=title,
         label=title,
-        partial_valid_from=when.start,
+        partial_term_start_date=when.term_start,
         partial_term_end_date=when.term_end,
         updated_at=full_date(text(role["row_updated_at"])),
         identifiers=identifiers("creyton", "leadership", text(role["leadership_id"])),
@@ -274,16 +274,16 @@ def rosters(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> RostersByJurisdiction
         return divisions.get(text(office["represented_division_id"]), {})
 
     def membership(term: Row, organization: Organization) -> Membership:
-        # Constraint: only rows Creyton calls CURRENT get here, so its valid_to is when the term ends, not a departure.
+        # Constraint: only rows Creyton calls CURRENT get here, so its dates are the term's: valid_to is no departure.
         office, title = offices[text(term["office_id"])], text(term["title"])
-        when = dates(text(term["valid_from"]), term_end=text(term["valid_to"]))
+        when = dates(term_start=text(term["valid_from"]), term_end=text(term["valid_to"]))
         return Membership(
             person_id=person_id("creyton", text(term["person_id"])),
             organization_id=organization.id,
             post_id=post_id(organization, post_label(office, division_of(office))),
             role=office_role(office) or title,
             label=", ".join(part for part in (title, office_division(division_of(office))) if part),
-            partial_valid_from=when.start,
+            partial_term_start_date=when.term_start,
             partial_term_end_date=when.term_end,
             updated_at=full_date(text(term["row_updated_at"])),
             identifiers=identifiers("creyton", "role_term", text(term["role_term_id"])),

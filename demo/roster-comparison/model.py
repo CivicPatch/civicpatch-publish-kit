@@ -17,12 +17,21 @@ LEVELS: tuple[Level, ...] = ("local", "county", "state")
 State = Literal["same", "differs", "extra", "none", "missing", "untracked", "noroster"]
 DISAGREEING: frozenset[State] = frozenset({"differs", "missing"})
 
-Field = Literal["email", "phone", "link", "image", "start", "term end", "left", "confidence", "record changed",
-                "verified", "checked by", "sources"]
-PERSON_FIELDS: tuple[Field, ...] = ("email", "phone", "link", "image")
-DATE_FIELDS: tuple[Field, ...] = ("start", "term end", "left")
-ABOUT_FIELDS: tuple[Field, ...] = ("confidence", "record changed", "verified", "checked by", "sources")
-COMPARED_FIELDS: frozenset[Field] = frozenset({"email", "phone", *DATE_FIELDS})
+Field = Literal[
+    "Person.contact_details: email", "Person.contact_details: voice", "Person.links", "Person.image",
+    "Membership.valid_from", "Membership.valid_to",
+    "Membership.partial_term_start_date", "Membership.partial_term_end_date",
+    "Person.updated_at", "Membership.updated_at", "Membership.accurate_asof",
+    "Person.reviews", "Membership.reviews", "Person.sourcing", "Membership.sourcing"]
+PERSON_FIELDS: tuple[Field, ...] = (
+    "Person.contact_details: email", "Person.contact_details: voice", "Person.links", "Person.image")
+DATE_FIELDS: tuple[Field, ...] = (
+    "Membership.valid_from", "Membership.valid_to", "Membership.partial_term_start_date", "Membership.partial_term_end_date")
+ABOUT_FIELDS: tuple[Field, ...] = (
+    "Person.updated_at", "Membership.updated_at", "Membership.accurate_asof",
+    "Person.reviews", "Membership.reviews", "Person.sourcing", "Membership.sourcing")
+COMPARED_FIELDS: frozenset[Field] = frozenset({
+    "Person.contact_details: email", "Person.contact_details: voice", *DATE_FIELDS})
 
 # Contract: render.py words these. "empty": given for others; "never": for nobody; "unfetched": we never asked.
 FieldState = Literal["filled", "differs", "extra", "empty", "never", "unfetched", "absent"]

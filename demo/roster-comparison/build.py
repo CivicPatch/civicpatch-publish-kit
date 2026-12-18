@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -37,7 +38,18 @@ def overview(rosters: list[Roster], comparisons: list[PlaceComparison], publishe
                            sum(c.extra_people[publisher] for c in comparisons))
 
 
-def main(state: str, feeds: Path = FEEDS) -> Path:
+def copy_files(feeds: Path, page: Path) -> dict[Publisher, list[str]]:
+    data = page / "data"
+    shutil.rmtree(data, ignore_errors=True)
+    data.mkdir(parents=True)
+    found: dict[Publisher, list[str]] = {}
+    for path in sorted(feeds.glob("*/*.jsonl")):
+        copied = shutil.copyfile(path, data / f"{feeds.name}-{path.parent.name}-{path.name}")
+        found.setdefault(path.parent.name, []).append(f"data/{copied.name}")
+    return found
+
+
+def main(state: str, feeds: Path = FEEDS, with_files: bool = False) -> Path:
     places = sample(state)
     ocdid_by_geoid = {p["geoid"]: p["ocdid"] for p in places}
     by_publisher = {folder.name: read(folder) for folder in sorted((feeds / state).glob("*/"))}
@@ -56,13 +68,15 @@ def main(state: str, feeds: Path = FEEDS) -> Path:
     found = problems(json.loads(saved.read_text()), by_publisher, places) if saved.exists() else None
     credited = {pub: whose for pub, whose in about.read().items() if pub in by_publisher}
     static = ROOT / "static"
-    html = render.page(comparisons, overviews, links, credited, found, (static / "style.css").read_text(),
-                       (static / "page.js").read_text())
     out = ROOT / "page" / "index.html"
     out.parent.mkdir(exist_ok=True)
+    downloads = copy_files(feeds / state, out.parent) if with_files else {}
+    html = render.page(comparisons, overviews, links, credited, found, (static / "style.css").read_text(),
+                       (static / "page.js").read_text(), downloads)
     out.write_text(html)
     return out
 
 
 if __name__ == "__main__":
-    print(main(sys.argv[1] if len(sys.argv) > 1 else "ca"))
+    states = [arg for arg in sys.argv[1:] if arg != "--files"]
+    print(main(states[0] if states else "ca", with_files="--files" in sys.argv))

@@ -22,12 +22,11 @@ change gets a row here in the same commit.
 
 | Their model | Our subclass | Field we add | Why |
 |---|---|---|---|
-| `Membership` | [`Membership`](demo/roster-comparison/publishers/membership.py) | `partial_valid_from` | `valid_from` turns "2022" into January 1, 2022; this keeps what the source said |
-| `Membership` | same | `partial_valid_to` | The same, for `valid_to` |
+| `Membership` | [`Membership`](demo/roster-comparison/publishers/membership.py) | `partial_term_start_date` | When this person's current term began. `valid_from` is when they first held the membership, so for someone re-elected the two differ |
 | `Membership` | same | `partial_term_end_date` | When this person's term is due to end. Theirs has one end date per Post (`term.last_known_term_end_date`), and a Post's holders can have different ones |
 
-Set only the `partial_` field when the source gives a date without a time; the subclass fills `valid_from` and `valid_to`
-by their first-day rule.
+The two term dates can be `2022`, `2022-12` or `2022-12-05`, as the source gave them. `valid_from` and `valid_to` stay
+theirs and take a full date only: a year or month alone is left out and listed, never rounded to its first day.
 
 ## Development
 
@@ -103,14 +102,17 @@ started by `mise run demo` on :8770, open to uploads (a re-upload replaces a fil
 Live check, which spends a little on the Anthropic key: `ANTHROPIC_API_KEY=<key> mise run live`. It
 worked if no test fails.
 
-## Publishing the demo site
+## Publishing the roster comparison
 
-`demo/site/` is published to GitHub Pages by the Publish site workflow on each push to `main` that
-changes it, with the roster comparison's page at `/roster-comparison/`. That page is built locally, not in CI
-(`demo/roster-comparison/README.md`); commit `demo/roster-comparison/page/index.html` after a rebuild to publish it.
+The site on GitHub Pages is the roster comparison. The Publish site workflow publishes
+`demo/roster-comparison/page/index.html` on each push to `main` that changes it. The page is built locally, not in CI
+(`demo/roster-comparison/README.md`); commit it after a rebuild to publish it. The working document in `demo/site/` isn't
+published for now.
+
+Before the first publish: jurisdictional.org's terms need an agreement to publish a copy of its data.
 
 One-time setup:
 
 1. On GitHub, under Settings, Pages, set Source to "GitHub Actions".
 2. Run the workflow once: `gh workflow run publish-site.yml`. It worked if the run is green and the
-   URL it shows on the deploy job serves the site, and that URL plus `roster-comparison/` shows the places list.
+   URL it shows on the deploy job shows the places list.

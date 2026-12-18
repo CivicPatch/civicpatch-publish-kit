@@ -35,3 +35,5 @@ from the repo root (or this folder):
 4. Build and serve: `mise run compare` (`mise run serve` in this folder). It runs step 3 again first;
    `STATE=<xx>` picks the state (default `ca`), `DEMO_HOST=<address>` serves beyond this machine.
    Worked when: `http://127.0.0.1:8771/` shows the places list. Commit `page/index.html` after a rebuild you want kept.
+   `uv run python build.py <state> --files` also copies each publisher's file into `page/data/` and links it under
+   Sources. Those copies are never committed, so don't commit a page built that way: its links would be dead.

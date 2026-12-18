@@ -9,9 +9,8 @@ from civic_schemas.shared.source import Source
 
 import labels
 from model import Field, Held, Official, Publisher, Vacancy, Value
+from publishers.membership import Membership
 from publishers.rosters import Roster
-
-HIGH = "HIGH"
 
 
 def officials(rosters: list[Roster]) -> list[Official]:
@@ -62,18 +61,8 @@ def _day(moment: datetime | None) -> list[Value]:
     return [Value(moment.date().isoformat())] if moment else []
 
 
-def _date(as_given: str | None, full: datetime | None = None) -> list[Value]:
-    return [Value(as_given)] if as_given else _day(full)
-
-
-def confidence_of(held: Held) -> str:
-    extra = (held.membership.metadata.model_extra or {}) if held.membership.metadata else {}
-    return str(extra.get("confidence", ""))
-
-
-def citations(official: Official) -> list[Source]:
-    sourced = [*(held.membership.sourcing for held in official.held), official.person.sourcing]
-    return [source for sourcing in sourced for source in sourcing.sources.values()]
+def _as_given(partial: str | None) -> list[Value]:
+    return [Value(partial)] if partial else []
 
 
 def _cited(source: Source) -> Value:
@@ -86,11 +75,6 @@ def _word(collected: object) -> str:
     return str(getattr(collected, "value", collected) or "")
 
 
-def _checks(official: Official) -> list[Review]:
-    reviewed = [official.person.reviews, *(held.membership.reviews for held in official.held)]
-    return [review for reviews in reviewed for review in reviews if review.reviewer or review.reviewer_type]
-
-
 def _checked(review: Review) -> Value:
     said = ", ".join(part for part in (review.field, review.description or review.code) if part)
     day = review.created_at.date().isoformat() if review.created_at else ""
@@ -98,34 +82,58 @@ def _checked(review: Review) -> Value:
                  " ".join(part for part in (day, said) if part))
 
 
-def values(field: Field, person: Person, held: tuple[Held, ...]) -> tuple[Value, ...]:
-    official, found = Official(person, held), list[Value]()
+def _reviews(record: Person | Membership) -> list[Value]:
+    return [_checked(review) for review in record.reviews if review.reviewer or review.reviewer_type]
+
+
+def _sources(record: Person | Membership) -> list[Value]:
+    return [_cited(source) for source in record.sourcing.sources.values()]
+
+
+def person_values(field: Field, person: Person) -> list[Value]:
     match field:
-        case "email":
-            found = [Value(d.value) for d in person.contact_details if d.type == "email"]
-        case "phone":
-            found = [Value(d.value) for d in person.contact_details if d.type in ("voice", "cell", "text")]
-        case "link":
-            found = [Value(str(link.url), str(link.url)) for link in person.links]
-        case "image":
-            found = [Value(str(person.image.url), str(person.image.url))] if person.image else []
-        case "start":
-            found = [v for h in held for v in _date(h.membership.partial_valid_from, h.membership.valid_from)]
-        case "term end":
-            found = [v for h in held for v in _date(h.membership.partial_term_end_date)]
-        case "left":
-            found = [v for h in held for v in _date(h.membership.partial_valid_to, h.membership.valid_to)]
-        case "confidence":
-            found = [Value(said) for h in held if (said := confidence_of(h))]
-        case "record changed":
-            found = [v for moment in (person.updated_at, *(h.membership.updated_at for h in held)) for v in _day(moment)]
-        case "verified":
-            found = [v for h in held for v in _day(h.membership.accurate_asof)]
-        case "checked by":
-            found = [_checked(review) for review in _checks(official)]
-        case "sources":
-            found = [_cited(source) for source in citations(official)]
-    return _distinct(found)
+        case "Person.contact_details: email":
+            return [Value(d.value) for d in person.contact_details if d.type == "email"]
+        case "Person.contact_details: voice":
+            return [Value(d.value) for d in person.contact_details if d.type == "voice"]
+        case "Person.links":
+            return [Value(str(link.url), str(link.url)) for link in person.links]
+        case "Person.image":
+            return [Value(str(person.image.url), str(person.image.url))] if person.image else []
+        case "Person.updated_at":
+            return _day(person.updated_at)
+        case "Person.reviews":
+            return _reviews(person)
+        case "Person.sourcing":
+            return _sources(person)
+        case _:
+            return []
+
+
+def membership_values(field: Field, membership: Membership) -> list[Value]:
+    match field:
+        case "Membership.valid_from":
+            return _day(membership.valid_from)
+        case "Membership.valid_to":
+            return _day(membership.valid_to)
+        case "Membership.partial_term_start_date":
+            return _as_given(membership.partial_term_start_date)
+        case "Membership.partial_term_end_date":
+            return _as_given(membership.partial_term_end_date)
+        case "Membership.updated_at":
+            return _day(membership.updated_at)
+        case "Membership.accurate_asof":
+            return _day(membership.accurate_asof)
+        case "Membership.reviews":
+            return _reviews(membership)
+        case "Membership.sourcing":
+            return _sources(membership)
+        case _:
+            return []
+
+
+def values(field: Field, person: Person, held: tuple[Held, ...]) -> tuple[Value, ...]:
+    return _distinct([*person_values(field, person), *(v for h in held for v in membership_values(field, h.membership))])
 
 
 def vacancies(publisher: Publisher, rosters: list[Roster]) -> list[Vacancy]:

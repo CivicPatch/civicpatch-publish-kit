@@ -3,5 +3,6 @@ __pycache__/
 # Raw publisher data, the files made from it and their settings (feeds.yaml) stay local; page/ is the one output committed.
 inputs/
 feeds/
+page/data/
 feeds-old-*/
 feeds.yaml

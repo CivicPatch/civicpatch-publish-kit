@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -92,12 +93,17 @@ def roster_of(person: Person) -> Roster:
     return Roster(organization=organization, people=(person,), memberships=(membership,))
 
 
-def test_dates_stay_as_written_and_a_departure_before_the_start_is_refused():
-    assert dates("2022", term_end="2028-11") == dates("2022", "", "2028-11")
-    found = dates("2022-06", left="2021", term_end="soon")
-    assert (found.start, found.left, found.term_end) == ("2022-06", None, None)
+def test_a_terms_dates_stay_as_written_and_a_departure_before_the_start_is_refused():
+    found = dates("2022-06-01", left="2021-01-01", term_start="2022", term_end="soon")
+    assert (found.start, found.left, found.term_start, found.term_end) == (datetime(2022, 6, 1, tzinfo=UTC), None, "2022", None)
     assert [(r.field, r.from_value, r.code) for r in found.reviews] == [
-        ("partial_term_end_date", "soon", "invalid_value"), ("partial_valid_to", "2021", "before_start")]
+        ("partial_term_end_date", "soon", "invalid_value"), ("valid_to", "2021-01-01", "before_start")]
+
+
+def test_valid_from_and_valid_to_take_only_a_full_date():
+    found = dates("2022", left="2024-06")
+    assert (found.start, found.left) == (None, None)
+    assert [(r.field, r.from_value) for r in found.reviews] == [("valid_from", "2022"), ("valid_to", "2024-06")]
 
 
 def test_a_line_refuses_another_key_a_misspelled_field_and_a_membership_it_cannot_place():
