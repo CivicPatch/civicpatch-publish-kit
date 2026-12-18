@@ -1,7 +1,8 @@
-// The hash names a place, or a section inside one: show that place, then go to the section.
+// The hash names a place, a section inside one, or a part outside them all, which keeps the place shown.
 function show(id) {
   const hit = id && document.getElementById(id);
-  const target = (hit && hit.closest('.detail')) || document.querySelector('.detail');
+  const target = (hit && hit.closest('.detail'))
+    || document.querySelector(hit ? '.detail:not([hidden])' : '.detail');
   document.querySelectorAll('.detail').forEach(d => d.hidden = d !== target);
   document.querySelectorAll('.places a').forEach(a =>
     a.getAttribute('href') === '#' + target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
