@@ -22,7 +22,7 @@ The feed for each publisher goes to `html.wizards.cafe/<publisher>/`, with one `
 ## How the publishers line up
 
 ```
-                  place key            person key       seat/office          term dates     contact
+                  place key            person key       post                term dates     contact
 creyton      geoid + ocd id       person_id         RoleTerm.title       valid_from/to  email/phone (~20%)
 civicpatch   ocdid + data.geoid   people.id         roles.label + post   membership     emails/phones/urls
 juris'nal    jid place:<geoid>    people.id         position.label       tenure         person detail only
@@ -42,7 +42,7 @@ and the tabs link through them.
 01_Jurisdiction ─┬─ 02_Division ◄──── 04_Office.represented_division_id
  (ocd id, geoid) ├─ 03_Body ◄──────── 04_Office.body_id
                  ├─ 05_Person ◄─┐
-                 └─ 04_Office ◄─┴──── 06_RoleTerm (person_id, office_id)   one row = one person in one seat
+                 └─ 04_Office ◄─┴──── 06_RoleTerm (person_id, office_id)   one row = one membership
                                       07_LeadershipRole (person_id, body_id) Mayor, Mayor Pro Tem, Vice Mayor …
  08_SourceEvidence (source_id → url) ◄── source_ids on most tabs (";"-separated)
 ```
@@ -52,7 +52,7 @@ and the tabs link through them.
 | `01_Jurisdiction` | 483 | place: name, geoid, `ocd_jurisdiction_id`, county, government form, official_url | `subject` (Creyton has its own OCD id), `geoid` |
 | `02_Division` | 1,584 | citywide and district divisions; `ocd_division_id` on 994 | the division part of `label` |
 | `03_Body` | 483 | one council per place | `organization_name` |
-| `04_Office` | 2,726 | each seat: office_type, selection_method, `represented_division_id`, occupancy (17 VACANT) | the division part of `label`; vacancies |
+| `04_Office` | 2,726 | each office: office_type, selection_method, `represented_division_id`, occupancy (17 VACANT) | the division part of `label`; vacancies |
 | `05_Person` | 2,745 | canonical_name, email (627), phone (541), aliases (29), official_url, `civicpatch_id` (1) | `name`, `email`, `phone`, `other_names`, `source_url` |
 | `06_RoleTerm` | 2,807 | who holds which office: title, valid_from (98), valid_to (1), status CURRENT 2,708 / ENDED 99 | the records; `label`, `start_date`, `end_date` |
 | `07_LeadershipRole` | 777 | Mayor, Mayor Pro Tem, Vice Mayor … per person | leadership, if the view shows it |
@@ -83,7 +83,7 @@ civicpatch has 7 (no clerk or treasurer). The same 7 names in both.
 
 The open-data page (open-data.civicpatch.org) runs DuckDB in the browser over public Parquet files listed in
 `https://cdn.civicpatch.org/parquet/manifest.json`. Those columns are civicpatch's database names, so
-[civicpatch-current-seats-ca.sql](research-notes/roster-comparison/civicpatch-current-seats-ca.sql) turns them
+[civicpatch-current-memberships-ca.sql](research-notes/roster-comparison/civicpatch-current-memberships-ca.sql) turns them
 back into civicpatch's own source-record fields (`SourceRecord` in civicpatch-tools
 `civicpatch.org/src/core/projection/facts.py`, the same fields as `update.v1`'s Record). The open-data page runs it
 as is (the query is in its URL), and the adapter runs the same SQL in DuckDB against the same files.
@@ -98,7 +98,7 @@ as is (the query is in its URL), and the adapter runs the same SQL in DuckDB aga
 | `image` | `people.image` | never `cdn_image` (civicpatch's own copy) |
 | `other_names` | `people.other_names` | |
 | `start_date`, `end_date` | `memberships.start_date`, `end_date` | text, often empty |
-| (filter) | `memberships.closed_at IS NULL` | current seats only |
+| (filter) | `memberships.closed_at IS NULL` | current memberships only |
 
 One row per person per body. A label lists two roles when the membership's label differs from the post's role
 ("Member, Mayor"); Creyton's do too (below).
@@ -140,7 +140,7 @@ folds into a Record field or is dropped. Decided so far: role and division fold 
 | Role | `RoleTerm.title` | `roles.label` | `position.role` | **in `label`** (decided) |
 | Division / district | `Office.represented_division_id` → `Division.name` | `posts.division_ocdid` | in `position.label` already | **in `label`** (decided) |
 | Leadership (Mayor Pro Tem, Vice Mayor) | `07_LeadershipRole` | its own post/role | `holder.leadership_role` | in `label`, like a second role |
-| Vacant seat | `Office.occupancy_status = VACANT` (17) | absent | `current_tenure: null`, `vacancy` | dropped: a Record needs a `name` |
+| Vacant post | `Office.occupancy_status = VACANT` (17) | absent | `current_tenure: null`, `vacancy` | dropped: a Record needs a `name` |
 | Incoming holder | — | — | `incoming_holder` | dropped (the roster is who sits today) |
 | Ended term | `RoleTerm.status = ENDED` (99) | `closed_at` set | `end_date` past | dropped: a roster lists current holders; absence means gone |
 | Elected vs appointed / at-large | `Office.selection_method` | — | `appointed_by` | dropped, or into `label` ("Mayor (appointed)")? |
@@ -180,7 +180,7 @@ are real (checked 2026-12-11, below); jurisdictional's are invented (no reads sp
 │ Michelle Thornbrugh   │ City Clerk           │ office not tracked   │ —  not read          │
 │ Jay A. Yerkes         │ City Treasurer       │ office not tracked   │ —  not read          │
 └───────────────────────┴──────────────────────┴──────────────────────┴──────────────────────┘
- Not on any roster: 0 vacant seats (creyton) · vacancies not offered (civicpatch)
+ Not on any roster: 0 vacant posts (creyton) · vacancies not offered (civicpatch)
 
 3. Person: Michael Silva, Vacaville
 ┌────────────┬────────────────┬────────────────────┬────────────────────────┐

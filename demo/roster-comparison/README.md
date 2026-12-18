@@ -13,11 +13,11 @@ from the repo root (or this folder):
 1. Put the Creyton workbook somewhere local and point at it:
    `export CREYTON_WORKBOOK=~/plans/civicpatch/civicpatch-publish-kit/"CA Jurisdiction Factory v0.1.xlsx"`.
    Worked when: `ls "$CREYTON_WORKBOOK"` lists it.
-2. Fetch jurisdictional.org's council seats and each seat holder's person record (its `email` and `url`):
+2. Fetch jurisdictional.org's council positions and each official's person record (its `email` and `url`):
    `JURISDICTIONAL_TOKEN=<your API key> mise run fetch` (a key from jurisdictional.org Settings → API Tokens; it is
    sent as a Bearer token and never saved). This spends about 3 reads per place plus 1 per person, and stops with
    10 reads still in hand; a rerun reads only what isn't cached. Worked when: each folder in `inputs/jurisdictional/`
-   holds a `people-<id>.json` per seat holder, and a second run prints no `read` lines.
+   holds a `people-<id>.json` per official, and a second run prints no `read` lines.
 3. Make the feeds: `mise run feeds`, in a terminal. The first time, it asks for each feed's title, website and
    contact and the data's license, as the source states it, and saves the answers in `feeds.toml`; edit that file to
    change them. civicpatch's data is read live from its public Parquet. Worked when it prints a line per state

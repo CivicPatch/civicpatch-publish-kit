@@ -4,6 +4,7 @@ version = "0.0.0"
 description = "Three publishers' rosters for the same places, people matched, differences shown (throwaway prototype)."
 requires-python = ">=3.12"
 dependencies = [
+    "civic-schemas",
     "duckdb>=1.1",
     "jsonschema>=4.26.0",
     "openpyxl>=3.1",
@@ -16,6 +17,7 @@ package = false
 
 [tool.uv.sources]
 shared = { git = "https://github.com/CivicPatch/civicpatch-tools", subdirectory = "shared", branch = "main" }
+civic-schemas = { git = "https://github.com/openstates/jurisdictions", subdirectory = "schemas", rev = "e53ae0d770ccd980b6865fe55033373445762ff3" }
 
 [dependency-groups]
 dev = [
@@ -34,6 +36,8 @@ typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
+# Workaround: civic-schemas ships no py.typed; its types are inline and still checked.
+reportMissingTypeStubs = false
 exclude = [".venv", "inputs", "prototype"]
 
 [tool.ruff]

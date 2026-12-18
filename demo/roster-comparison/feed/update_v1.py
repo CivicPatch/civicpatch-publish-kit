@@ -20,7 +20,7 @@ REQUIRED = ("name", "label", "source_url")
 @dataclass(frozen=True)
 class Built:
     events: list[Json]
-    left_out: list[str]  # one line per record that can't be sent, and why
+    left_out_by_subject: dict[str, list[str]]
 
 
 def record_json(record: Record) -> Json:
@@ -61,20 +61,18 @@ def problem(record: Record) -> str:
     return f"no {', '.join(missing)}" if missing else ""
 
 
-def build(publisher: Publisher, source: str, by_geoid: dict[str, list[Record]], subjects: dict[str, str],
-          time: str) -> Built:
-    """One roster per place (subject: its ocd-jurisdiction id, by GEOID) and organization, in a stable order."""
+def build(publisher: Publisher, source: str, by_subject: dict[str, list[Record]], time: str) -> Built:
     events: list[Json] = []
-    left_out: list[str] = []
-    for geoid in sorted(by_geoid):
+    left_out: dict[str, list[str]] = {}
+    for subject in sorted(by_subject):
         by_org: dict[str, list[Record]] = {}
-        for record in by_geoid[geoid]:
+        for record in by_subject[subject]:
             if why := problem(record):
-                left_out.append(f"{geoid} {record.name or '(no name)'}: {why}")
+                left_out.setdefault(subject, []).append(f"{record.name or '(no name)'}: {why}")
             else:
                 by_org.setdefault(record.organization_name, []).append(record)
         for org in sorted(by_org):
-            events.append(roster(publisher, source, subjects[geoid], org, by_org[org], time))
+            events.append(roster(publisher, source, subject, org, by_org[org], time))
     return Built(events, left_out)
 
 

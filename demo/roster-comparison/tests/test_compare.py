@@ -11,7 +11,7 @@ def person(name: str, label: str, source: str = "", org: str = "City Council") -
 def compare(feeds: Feeds):
     """Three columns, as the folders would give them; a publisher left out of `feeds` has no data here."""
     every = {p: feeds.get(p, []) for p in ("creyton", "civicpatch", "jurisdictional")}
-    return compare_place(PLACE, every, statewide({PLACE["geoid"]: every}))
+    return compare_place(PLACE, every, statewide({PLACE["ocdid"]: every}))
 
 
 def test_same_person_spelled_differently_is_one_row():
@@ -37,7 +37,7 @@ def test_labels_agree_case_and_spacing_aside():
     assert cmp.rows[0].agreed
 
 
-def test_a_seat_missing_from_a_publisher_that_uses_that_label_elsewhere_is_missing():
+def test_a_post_missing_from_a_publisher_that_uses_that_label_elsewhere_is_missing():
     cmp = compare({"creyton": [person("Ana Silva", "Council Member, District 1"),
                                person("Bo Li", "Council Member, District 2")],
                    "civicpatch": [person("Ana Silva", "Council Member, District 1")]})
