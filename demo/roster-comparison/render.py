@@ -9,7 +9,7 @@ from html import escape
 from urllib.parse import urlsplit
 
 from feed.package import Credit
-from model import FIELDS, Cell, Field, FieldRow, PersonRow, PlaceComparison, Publisher, Record
+from model import FIELDS, Cell, Field, FieldRow, PersonRow, PlaceComparison, Problem, Publisher, Record
 
 Extra = dict[Publisher, dict[Field, int]]
 
@@ -19,8 +19,8 @@ Html = str
 @dataclass(frozen=True)
 class Links:
     """Where the page links out, beside what the publishers sent."""
-    websites: dict[str, str]  # geoid -> the place's own website
-    jurisdictional_pages: dict[str, str]  # geoid -> its page on jurisdictional.org
+    website_by_ocdid: dict[str, str]
+    jurisdictional_page_by_ocdid: dict[str, str]
 
 
 def a(url: str, inner: Html) -> Html:
@@ -185,22 +185,23 @@ def match_text(cmp: PlaceComparison) -> Html:
 
 
 def detail(cmp: PlaceComparison, offers: dict[Publisher, frozenset[Field]], links: Links) -> Html:
-    g, name = cmp.place["geoid"], cmp.place["name"]
+    ocdid, name = cmp.place["ocdid"], cmp.place["name"]
+    key = escape(ocdid)
     differ, agree = [r for r in cmp.rows if not r.agreed], [r for r in cmp.rows if r.agreed]
     counts = ", ".join(f"{p} {len(cmp.feeds[p]) if cmp.covered[p] else '—'}" for p in cmp.publishers)
     more = ", ".join(f"{p} {cmp.extra_people[p] if cmp.covered[p] else '—'}" for p in cmp.publishers)
     extras = ", ".join(f"{p} {sum(cmp.extra[p].values()) if cmp.covered[p] else '—'}" for p in cmp.publishers)
-    sites = a(links.websites.get(g, ""), "website")
+    sites = a(links.website_by_ocdid.get(ocdid, ""), "website")
     pages: PlacePages = {"civicpatch": civicpatch_page(cmp.place["ocdid"]),
-                         "jurisdictional": links.jurisdictional_pages.get(g, "")}
+                         "jurisdictional": links.jurisdictional_page_by_ocdid.get(ocdid, "")}
 
     def table(title: str, rows: list[PersonRow]) -> Html:
         return person_table(f"{name}: {title}", rows, cmp, pages)
 
-    return (f'<section class="detail" id="p{g}" aria-labelledby="h{g}">'
-            f'<h3 id="h{g}">{escape(name)} <span class="site">{sites}</span> {match_text(cmp)}</h3>'
+    return (f'<section class="detail" id="{key}" aria-labelledby="{key}-name">'
+            f'<h3 id="{key}-name">{escape(name)} <span class="site">{sites}</span> {match_text(cmp)}</h3>'
             f'<p class="note">People listed: {escape(counts)}<br>Extra people: {escape(more)}<br>Extra values: {escape(extras)}</p>'
-            + sections(g, [("differ", f"Differ ({len(differ)})", table("differ", differ)),
+            + sections(key, [("differ", f"Differ ({len(differ)})", table("differ", differ)),
                            ("agree", f"Agree ({len(agree)})", table("agree", agree)),
                            ("all", "All fields", all_fields(f"{name}: all fields", list(cmp.rows), cmp.publishers, pages)),
                            ("fields", "Fields filled", field_table(f"{name}: fields filled", cmp.feeds, offers,
@@ -210,7 +211,7 @@ def detail(cmp: PlaceComparison, offers: dict[Publisher, frozenset[Field]], link
 
 def nav_item(cmp: PlaceComparison) -> Html:
     pct = "n/a" if cmp.match is None else f"{cmp.match}%"
-    return (f'<li><a href="#p{cmp.place["geoid"]}"><span>{escape(cmp.place["name"])}</span>'
+    return (f'<li><a href="#{escape(cmp.place["ocdid"])}"><span>{escape(cmp.place["name"])}</span>'
             f'<span class="pct{"" if cmp.match == 100 else " low"}">{pct}</span></a></li>')
 
 
@@ -233,8 +234,20 @@ def credits(by_publisher: dict[Publisher, Credit]) -> Html:
     return f'<footer class="note"><h2>Sources</h2><ul>{"".join(line(c) for c in by_publisher.values())}</ul></footer>'
 
 
+def left_out_table(problems: list[Problem] | None) -> Html:
+    if problems is None:
+        return '<p class="note">Not recorded: run <code>mise run feeds</code>, then build the page again.</p>'
+    if not problems:
+        return '<p class="note">Nothing was left out.</p>'
+    rows = "".join(f'<tr><th scope="row">{escape(p.place)}</th><td>{escape(p.publisher)}</td><td>{escape(p.what)}</td></tr>'
+                   for p in problems)
+    return scroll("Left out", '<table class="left-out"><caption class="sr">Rows and values left out, and why</caption>'
+                  '<thead><tr><th scope="col">Place</th><th scope="col">Publisher</th><th scope="col">What, and why</th>'
+                  f"</tr></thead><tbody>{rows}</tbody></table>")
+
+
 def page(comparisons: list[PlaceComparison], offers: dict[Publisher, frozenset[Field]], links: Links,
-         sources: dict[Publisher, Credit], css: str, js: str) -> Html:
+         sources: dict[Publisher, Credit], problems: list[Problem] | None, css: str, js: str) -> Html:
     """One self-contained file: the style and script are inlined, so the page is the only thing committed."""
     ordered = sorted(comparisons, key=lambda c: -1 if c.match is None else c.match)  # worst first
     publishers = list(dict.fromkeys(p for c in comparisons for p in c.publishers))
@@ -255,6 +268,8 @@ def page(comparisons: list[PlaceComparison], offers: dict[Publisher, frozenset[F
 <nav class="places" aria-label="Places, lowest match first"><ul>{"".join(nav_item(c) for c in ordered)}</ul></nav>
 <div class="details">{"".join(detail(c, offers, links) for c in ordered)}</div>
 </div>
+<h2 class="part">Left out ({len(problems or [])})</h2>
+{left_out_table(problems)}
 </main>
 {credits(sources)}
 <script>{js}</script>

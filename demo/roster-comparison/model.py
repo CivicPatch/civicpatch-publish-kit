@@ -47,7 +47,7 @@ class Place(TypedDict):
 
 @dataclass(frozen=True)
 class Record:
-    """One person in one seat, as civicpatch's source records (update.v1 Record) have it."""
+    """Contract: one membership, as civicpatch's source records (update.v1 Record) have it."""
     name: str
     label: str
     organization_name: str
@@ -61,6 +61,13 @@ class Record:
 
 
 Feeds = dict[Publisher, list[Record]]  # every publisher compared, in column order; [] when it has no data
+
+
+@dataclass(frozen=True)
+class Problem:
+    place: str
+    publisher: Publisher
+    what: str
 
 
 @dataclass(frozen=True)

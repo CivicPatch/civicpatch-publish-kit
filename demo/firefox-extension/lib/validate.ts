@@ -1,4 +1,4 @@
-/** Checks an update against civicpatch's JSON Schema, the contract every SDK shares. Interprets, never evals (MV3 CSP). */
+/** Checks an update against civicpatch's JSON Schema, the contract every publisher shares. Interprets, never evals (MV3 CSP). */
 import { Validator, type OutputUnit } from "@cfworker/json-schema";
 import schema from "../../../schema/update.v1.json";
 

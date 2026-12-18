@@ -3,7 +3,7 @@ uv = "0.11"
 
 [tasks.fetch]
 run = "uv run python -m publishers.jurisdictional"
-description = "Fetch jurisdictional.org's council seats for sample.tsv into inputs/ (cached: a rerun spends no reads)"
+description = "Fetch jurisdictional.org's council positions for sample.tsv into inputs/ (cached: a rerun spends no reads)"
 
 [tasks.feeds]
 run = "uv run python -m publishers.publish \"$CREYTON_WORKBOOK\""

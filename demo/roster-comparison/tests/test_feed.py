@@ -10,7 +10,6 @@ SCHEMA = json.loads((Path(__file__).parents[3] / "schema" / "update.v1.json").re
 TIME, LATER = "2026-12-11T00:00:00Z", "2026-12-12T00:00:00Z"
 SOURCE = "https://creyton.example"
 SUBJECT = "ocd-jurisdiction/country:us/state:ca/place:x/government"
-SUBJECTS = {"1": SUBJECT}
 ABOUT = package.About("Creyton", "https://creyton.example", "Cy", "cy@creyton.example", "Creyton", "ODbL-1.0",
                       "https://opendatacommons.org/licenses/odbl/1-0/")
 
@@ -22,12 +21,12 @@ def mayor(**fields: str) -> Record:
 
 
 def build(*records: Record, time: str = TIME) -> list[update_v1.Json]:
-    return update_v1.build("creyton", SOURCE, {"1": list(records)}, SUBJECTS, time).events
+    return update_v1.build("creyton", SOURCE, {SUBJECT: list(records)}, time).events
 
 
 def test_events_validate_against_update_v1_with_partial_dates():
-    built = update_v1.build("civicpatch", SOURCE, {"1": [mayor(start_date="2022", end_date="2028-11")]}, SUBJECTS, TIME)
-    assert built.left_out == []
+    built = update_v1.build("civicpatch", SOURCE, {SUBJECT: [mayor(start_date="2022", end_date="2028-11")]}, TIME)
+    assert built.left_out_by_subject == {}
     assert update_v1.schema_problems(Draft202012Validator(SCHEMA), built.events[0]) == []
 
 
@@ -41,10 +40,9 @@ def test_one_roster_per_organization():
 
 
 def test_a_record_without_organization_or_source_is_left_out_and_said():
-    built = update_v1.build("creyton", SOURCE, {"1": [mayor(organization_name=""), mayor(name="Bo Chen", source_url="")]},
-                       SUBJECTS, TIME)
+    built = update_v1.build("creyton", SOURCE, {SUBJECT: [mayor(organization_name=""), mayor(name="Bo Chen", source_url="")]}, TIME)
     assert built.events == []
-    assert built.left_out == ["1 Ana Silva: no organization_name", "1 Bo Chen: no source_url"]
+    assert built.left_out_by_subject == {SUBJECT: ["Ana Silva: no organization_name", "Bo Chen: no source_url"]}
 
 
 def test_records_come_back_as_they_went_in():

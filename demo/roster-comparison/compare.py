@@ -36,14 +36,14 @@ from model import (
 Group = dict[Publisher, Record]
 
 
-# Each known person holds a seat here: the resolver ties nicknames ("Bob" for "Robert") only for people still on
+# Constraint: each known person has a membership here: the resolver ties nicknames ("Bob" for "Robert") only for people still on
 # the roster, i.e. with a membership.
-SEAT = Membership(post_id="-", role_id="-", division_ocdid="-", role_label="-")
+HELD = Membership(post_id="-", role_id="-", division_ocdid="-", role_label="-")
 
 
 def _resolve(names: list[str], known: list[str]) -> list[int | None]:
     """For each name, the index of the known name it is the same person as, or None."""
-    people = [Person(id=str(i), name=name, jurisdiction_ocdid="-", memberships=[SEAT]) for i, name in enumerate(known)]
+    people = [Person(id=str(i), name=name, jurisdiction_ocdid="-", memberships=[HELD]) for i, name in enumerate(known)]
     resolutions = cast(list[dict[str, object]],
                        resolve_people_ids([{"name": n} for n in names], people, person_list_to_identities(people)))
     found = [cast(Person | None, r["person"]) for r in resolutions]

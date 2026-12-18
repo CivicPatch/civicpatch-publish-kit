@@ -10,8 +10,8 @@ function show(id) {
 // In one column the place list sits above the detail: bring the chosen place into view.
 const oneColumn = matchMedia('(max-width: 48rem)');
 addEventListener('hashchange', () => {
-  show(location.hash.slice(1));
+  show(decodeURIComponent(location.hash.slice(1)));
   const detail = document.querySelector('.detail:not([hidden])');
-  if (oneColumn.matches && location.hash.startsWith('#p') && detail) detail.scrollIntoView();
+  if (oneColumn.matches && location.hash.startsWith('#ocd-') && detail) detail.scrollIntoView();
 });
-show(location.hash.slice(1));
+show(decodeURIComponent(location.hash.slice(1)));

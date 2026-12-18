@@ -32,3 +32,12 @@ def test_sources_credit_each_feed_and_say_when_no_license_is_stated():
                     "c": Credit("civicpatch open data", "https://civicpatch.org", "", "")})
     assert "Contains information from Jurisdictional (" in html and ">ODbL-1.0</a>." in html
     assert "civicpatch open data (" in html and "license not stated." in html
+
+
+def test_what_was_left_out_is_listed_escaped_or_said_to_be_nothing_or_unknown():
+    from model import Problem
+    from render import left_out_table
+
+    html = left_out_table([Problem("Davis", "creyton", "<b>Bo</b>: no title")])
+    assert "Davis" in html and "&lt;b&gt;Bo&lt;/b&gt;: no title" in html and "<b>" not in html
+    assert "Nothing was left out" in left_out_table([]) and "Not recorded" in left_out_table(None)

@@ -1,5 +1,5 @@
 """jurisdictional.org: `fetch` caches the API's council seats per place and each holder's person record, `load`
-reads that cache, and `records` and `place_pages` map it (pure). Positions give the roster (who holds which seat);
+reads that cache, and `rosters` and `place_pages` map it (pure). Positions give the roster (who holds which seat);
 a person record adds what positions lack (`email`, `url`), at one read per person.
 
 Only council bodies are read: commissions are appointed and out of scope
@@ -15,8 +15,32 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from model import Record
+from civic_schemas.membership import Membership
+from civic_schemas.organization import Organization
+from civic_schemas.person import Person
+from civic_schemas.post import Post
+from civic_schemas.shared.identifiers import Identifiers
+from civic_schemas.shared.image import Image
+
 from places import ROOT, sample
+from publishers.rosters import (
+    Problems,
+    Roster,
+    RostersByJurisdiction,
+    as_written,
+    email_detail,
+    full_date,
+    identifiers,
+    links,
+    one_per_label,
+    pages,
+    person_id,
+    phone_detail,
+    post_id,
+    refused,
+    sourcing,
+    web_url,
+)
 
 API = "https://jurisdictional.org/api/v1"
 SITE = "https://jurisdictional.org"
@@ -94,8 +118,8 @@ def fetch(geoid: str, cache: Path = CACHE) -> None:
         return
     bodies = data(_get(f"{API}/jurisdictions/{place[0]['id']}/bodies", folder / "bodies.json"))
     for body in councils(bodies):
-        seats = data(_get(f"{API}/bodies/{body['id']}/positions", folder / f"positions-{body['id']}.json"))
-        for person in holders(seats):
+        positions = data(_get(f"{API}/bodies/{body['id']}/positions", folder / f"positions-{body['id']}.json"))
+        for person in holders(positions):
             _get(f"{API}/people/{person}", folder / f"people-{person}.json")
 
 
@@ -103,13 +127,13 @@ def read(path: Path) -> list[Json]:
     return data(json.loads(path.read_text())) if path.exists() else []
 
 
-def load(geoids: set[str], cache: Path = CACHE) -> dict[str, Cached]:
+def load(ocdid_by_geoid: dict[str, str], cache: Path = CACHE) -> dict[str, Cached]:
     out: dict[str, Cached] = {}
-    for geoid in geoids:
+    for geoid, ocdid in ocdid_by_geoid.items():
         folder = cache / geoid
         if not (folder / "jid.json").exists():
             continue
-        out[geoid] = Cached(place=read(folder / "jid.json"), bodies=read(folder / "bodies.json"),
+        out[ocdid] = Cached(place=read(folder / "jid.json"), bodies=read(folder / "bodies.json"),
                             positions=[p for path in sorted(folder.glob("positions-*.json")) for p in read(path)],
                             people={text(p.get("id")): p for path in folder.glob("people-*.json") for p in read(path)})
     return out
@@ -117,38 +141,130 @@ def load(geoids: set[str], cache: Path = CACHE) -> dict[str, Cached]:
 
 # ---- pure ------------------------------------------------------------------------------------
 
-def record(position: Json, people: dict[str, Json]) -> Record | None:
-    """A seat's current holder, or None for an open seat. The seat gives the roster; the holder's person record, when
-    cached, adds `email` and `url` (their official page; `wikipedia_url` is not one) and a portrait the seat lacks.
-    The source is their own when they cite one; else the person's page on jurisdictional.org (/people/<id>: not in
-    the response, checked by hand on 2026-12-11)."""
-    tenure = obj(position.get("current_tenure"))
-    if not tenure:
+def tenure_of(position: Json) -> Json:
+    return obj(position.get("current_tenure"))
+
+
+def holder_of(position: Json) -> Json:
+    return obj(tenure_of(position).get("person"))
+
+
+def source_url(position: Json) -> str:
+    # Constraint: the response never gives the person's page, /people/<id>.
+    holder = text(holder_of(position).get("id"))
+    return text(tenure_of(position).get("source_url")) or (f"{SITE}/people/{holder}" if holder else "")
+
+
+def own_ids(id_type: str, item: Json) -> Identifiers:
+    return Identifiers([*identifiers("jurisdictional", id_type, text(item.get("id"))),
+                        *identifiers("jurisdictional", "ocd_id", text(item.get("ocd_id")))])
+
+
+def portrait(holder: Json) -> Image | None:
+    found = obj(holder.get("portrait"))
+    url, license = web_url(text(found.get("full"))), text(found.get("license"))
+    if not url:
         return None
-    person, body = obj(tenure.get("person")), obj(position.get("body"))
-    detail = people.get(text(person.get("id")), {})
-    person_page = f"{SITE}/people/{text(person.get('id'))}" if text(person.get("id")) else ""
-    image = (text(obj(person.get("portrait")).get("full")) or text(person.get("image_url"))
+    # Constraint: civic_schemas has one word for the public domain; theirs says whose ("public-domain-ca-gov").
+    return Image(url=url, license="public-domain" if license.startswith("public-domain") else license or None,
+                 credit=text(found.get("attribution")) or None)
+
+
+def person(holder: Json, detail: Json) -> Person:
+    # Constraint: `url` is the person's official page; `wikipedia_url` is not one.
+    source_id, email, url = text(holder.get("id")), text(detail.get("email")), text(detail.get("url"))
+    image = (text(obj(holder.get("portrait")).get("full")) or text(holder.get("image_url"))
              or text(obj(detail.get("image")).get("full")) or text(detail.get("image_url")))
-    return Record(name=text(person.get("full_name")), label=text(position.get("label")),
-                  organization_name=text(body.get("name")),
-                  source_url=text(tenure.get("source_url")) or person_page,
-                  email=text(detail.get("email")), url=text(detail.get("url")), image=image,
-                  start_date=text(tenure.get("start_date")), end_date=text(tenure.get("end_date")))
+    email_kept, link_url, image_url = email_detail(email), web_url(url), web_url(image)
+    return Person(
+        id=person_id("jurisdictional", source_id),
+        name=text(holder.get("full_name")),
+        given_name=text(holder.get("first_name")) or None,
+        family_name=text(holder.get("last_name")) or None,
+        contact_details=[email_kept] if email_kept else [],
+        links=links(link_url),
+        image=portrait(holder) or (Image(url=image_url) if image_url else None),
+        identifiers=own_ids("person", holder),
+        reviews=refused("contact_details", email, email_kept) + refused("links", url, link_url)
+        + refused("image", image, image_url))
 
 
-def records(cache: dict[str, Cached]) -> dict[str, list[Record]]:
-    out: dict[str, list[Record]] = {}
-    for geoid, cached in cache.items():
-        held = [r for p in cached.positions if (r := record(p, cached.people)) is not None]
-        if held:
-            out[geoid] = held
+def post(position: Json) -> Post:
+    return Post(label=text(position.get("label")), identifiers=own_ids("position", position))
+
+
+def membership(position: Json, organization: Organization) -> Membership:
+    tenure, label, source = tenure_of(position), text(position.get("label")), source_url(position)
+    start_date, url = text(tenure.get("start_date")), web_url(source)
+    return Membership(
+        person_id=person_id("jurisdictional", text(holder_of(position).get("id"))),
+        organization_id=organization.id,
+        post_id=post_id(organization, label),
+        label=label,
+        valid_from=full_date(start_date),
+        accurate_asof=full_date(text(tenure.get("verified_on"))),
+        identifiers=own_ids("tenure", tenure),
+        sourcing=sourcing("jurisdictional", "label", pages(url)),
+        reviews=refused("sourcing", source, url),
+        metadata=as_written(start_date=start_date, end_date=text(tenure.get("end_date"))))
+
+
+def roster(ocdid: str, positions: list[Json], cached: Cached) -> Roster:
+    held, named_body = list(filter(tenure_of, positions)), obj(positions[0].get("body"))
+    body = next((b for b in cached.bodies if b.get("id") == named_body.get("id")), Json())
+    website, phone = text(body.get("website_url")), phone_detail(text(body.get("phone")))
+    url = web_url(website)
+    organization = Organization(
+        jurisdiction_id=ocdid,
+        name=text(named_body.get("name")),
+        url=url,
+        contact_details=[phone] if phone else [],
+        posts=one_per_label(map(post, positions)),
+        identifiers=own_ids("body", named_body),
+        reviews=refused("url", website, url))
+    holders = {text(h.get("id")): h for h in map(holder_of, held)}
+    return Roster(organization, tuple(person(h, cached.people.get(i, {})) for i, h in holders.items()),
+                  tuple(membership(p, organization) for p in held))
+
+
+def position_problem(position: Json) -> str:
+    body, holder = obj(position.get("body")), holder_of(position)
+    if not (text(body.get("id")) and text(body.get("name"))):
+        return "its body has no id or name"
+    if not text(position.get("label")):
+        return "no label"
+    if tenure_of(position) and not (text(holder.get("id")) and text(holder.get("full_name"))):
+        return "its holder has no id or name"
+    return ""
+
+
+def listed(cached: Cached) -> list[Json]:
+    # Constraint: an empty response reads as one row with no id ({"data": [], "count": 0}).
+    return [p for p in cached.positions if text(p.get("id"))]
+
+
+def bad_rows(cache: dict[str, Cached]) -> Problems:
+    found = {ocdid: [f"position {text(p.get('id'))}: {why}" for p in listed(cached) if (why := position_problem(p))]
+             for ocdid, cached in cache.items()}
+    return {ocdid: lines for ocdid, lines in found.items() if lines}
+
+
+def rosters(cache: dict[str, Cached]) -> RostersByJurisdiction:
+    out: RostersByJurisdiction = {}
+    for ocdid, cached in cache.items():
+        by_body: dict[str, list[Json]] = {}
+        for position in listed(cached):
+            if not position_problem(position):
+                by_body.setdefault(text(obj(position.get("body")).get("id")), []).append(position)
+        found = [roster(ocdid, mine, cached) for mine in by_body.values() if any(map(tenure_of, mine))]
+        if found:
+            out[ocdid] = found
     return out
 
 
 def place_pages(cache: dict[str, Cached]) -> dict[str, str]:
     """Each place's page on jurisdictional.org."""
-    return {geoid: text(c.place[0].get("page_url")) for geoid, c in cache.items() if c.place}
+    return {ocdid: text(c.place[0].get("page_url")) for ocdid, c in cache.items() if c.place}
 
 
 if __name__ == "__main__":

@@ -17,8 +17,8 @@ from jsonschema import Draft202012Validator
 
 from feed import folder, history, package, update_v1
 from model import LEVELS, Level, Publisher, Record
-from places import ROOT, level_of, sample, states
-from publishers import civicpatch, creyton, jurisdictional
+from places import PROBLEMS, ROOT, level_of, sample, states
+from publishers import civicpatch, creyton, jurisdictional, rosters
 
 SCHEMA = ROOT.parent.parent / "schema" / "update.v1.json"
 FEEDS = ROOT / "feeds"
@@ -80,31 +80,43 @@ def complete_about() -> dict[Publisher, package.About]:
     return answered
 
 
-def sources(workbook: Path, geoids: set[str]) -> dict[Publisher, dict[str, list[Record]]]:
-    seats, _ = civicpatch.load()
-    return {"creyton": creyton.records(creyton.load(workbook), geoids),
-            "civicpatch": civicpatch.records(seats, geoids),
-            "jurisdictional": jurisdictional.records(jurisdictional.load(geoids))}
+def sources(workbook: Path, ocdid_by_geoid: dict[str, str],
+            ) -> dict[Publisher, tuple[rosters.RostersByJurisdiction, rosters.Problems]]:
+    memberships, _ = civicpatch.load()
+    ocdids = set(ocdid_by_geoid.values())
+    tabs, cached = creyton.load(workbook), jurisdictional.load(ocdid_by_geoid)
+    return {"creyton": (creyton.rosters(tabs, ocdid_by_geoid), creyton.bad_rows(tabs, ocdid_by_geoid)),
+            "civicpatch": (civicpatch.rosters(memberships, ocdids), civicpatch.bad_rows(memberships, ocdids)),
+            "jurisdictional": (jurisdictional.rosters(cached), jurisdictional.bad_rows(cached))}
 
 
 def main(workbook: Path) -> None:
     about = complete_about()
     validator = Draft202012Validator(json.loads(SCHEMA.read_text()))
     time = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    by_publisher = sources(workbook, {p["geoid"] for p in sample()})
+    found = sources(workbook, {p["geoid"]: p["ocdid"] for p in sample()})
+    by_publisher = {p: {o: rosters.records(there) for o, there in mine.items()} for p, (mine, _) in found.items()}
+    left_out = {p: rosters.joined(bad, rosters.refusals(mine)) for p, (mine, bad) in found.items()}
     for state in states():
+        problems: dict[Publisher, rosters.Problems] = {}
         for level in LEVELS:
-            if subjects := {p["geoid"]: p["ocdid"] for p in sample(state) if level_of(p["ocdid"]) == level}:
-                publish(state, level, subjects, by_publisher, about, validator, time)
+            if subjects := {p["ocdid"] for p in sample(state) if level_of(p["ocdid"]) == level}:
+                for p, unsent in publish(state, level, subjects, by_publisher, about, validator, time).items():
+                    mine = {o: lines for o, lines in left_out[p].items() if o in subjects}
+                    problems[p] = rosters.joined(problems.get(p, {}), mine, unsent)
+        (FEEDS / state / PROBLEMS).write_text(json.dumps(problems, indent=2) + "\n")
+        for p, by_jurisdiction in problems.items():
+            for ocdid, lines in by_jurisdiction.items():
+                print(*(f"{p} {ocdid}: left out {line}" for line in lines), sep="\n")
 
 
-def publish(state: str, level: Level, subjects: dict[str, str], by_publisher: dict[Publisher, dict[str, list[Record]]],
-            about: dict[Publisher, package.About], validator: Draft202012Validator, time: str) -> None:
-    """One state's places at one level, into each publisher's feed folder for them."""
+def publish(state: str, level: Level, subjects: set[str], by_publisher: dict[Publisher, dict[str, list[Record]]],
+            about: dict[Publisher, package.About], validator: Draft202012Validator, time: str) -> dict[Publisher, rosters.Problems]:
+    unsent: dict[Publisher, rosters.Problems] = {}
     for publisher in PUBLISHERS:
         source = about[publisher].homepage
-        mine = {g: r for g, r in by_publisher[publisher].items() if g in subjects}
-        built = update_v1.build(publisher, source, mine, subjects, time)
+        mine = {o: r for o, r in by_publisher[publisher].items() if o in subjects}
+        built = update_v1.build(publisher, source, mine, time)
         where = FEEDS / state / publisher / level
         new = history.changes(publisher, source, folder.read(where), built.events, time)
         problems = [p for e in new for p in update_v1.schema_problems(validator, e)]
@@ -114,8 +126,8 @@ def publish(state: str, level: Level, subjects: dict[str, str], by_publisher: di
         written = folder.append(where, publisher, about[publisher], new, time)
         changed = ", ".join(str(p.relative_to(ROOT)) for p in written) or "nothing new"
         print(f"{state}/{publisher}/{level}: {len(built.events)} rosters, {len(new)} changed -> {changed}")
-        for line in built.left_out:
-            print(f"  left out {line}")
+        unsent[publisher] = built.left_out_by_subject
+    return unsent
 
 
 if __name__ == "__main__":

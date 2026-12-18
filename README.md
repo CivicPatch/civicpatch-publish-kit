@@ -1,19 +1,17 @@
-# civicpatch-publisher
+# civicpatch-publish-kit
 
-SDKs for writing rosters of elected officials in civicpatch's update format, then sending them to
-civicpatch or writing them as a feed.
+Adapters and demos for turning a publisher's rosters of elected officials into a feed civicpatch reads. Adapters map
+each source to Open States' [civic_schemas](https://github.com/openstates/jurisdictions).
 
 | Folder | What |
 |---|---|
-| `schema/` | The update format as a JSON Schema, generated from the Python models. Every SDK checks against it |
-| `sdks/python/` | The Python SDK, its own uv project |
-| `sdks/node/` | The Node SDK (not started) |
+| `schema/` | The update format as a JSON Schema |
 | `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
 | `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of feeds added by URL |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
-Each SDK and demo is its own project with its own `mise.toml`. Every command a person runs is a plain task in the
-root `mise.toml` (`mise run <name>`; `mise tasks` lists them). Each SDK gets its own publish workflow.
+Each demo is its own project with its own `mise.toml`. Every command a person runs is a plain task in the
+root `mise.toml` (`mise run <name>`; `mise tasks` lists them).
 
 ## Development
 
@@ -22,21 +20,6 @@ Needs [mise](https://mise.jdx.dev); it installs uv.
 1. `mise trust` in the root and in each project with a `mise.toml`, then `mise install`.
 2. `mise run check` runs every project's lint, type checks and tests. CI runs the same. It worked if it
    ends with `Finished` and no task failed.
-
-## Releasing the Python SDK
-
-One-time setup:
-
-1. On PyPI, add a trusted publisher for this repo: workflow `publish-python.yml`, environment `pypi`.
-   It worked if PyPI lists it under the project's publishing settings.
-2. On GitHub, create the environment `pypi` under Settings, Environments.
-
-Each release:
-
-1. Set the version: `cd sdks/python && uv version 0.1.1`, then commit.
-2. Tag and push: `git tag python-v0.1.1 && git push origin python-v0.1.1`.
-3. It worked if the Publish Python SDK workflow is green, the version is on PyPI, and the GitHub
-   release has the wheel and sdist. A tag that doesn't match the package version fails the workflow.
 
 ## The simulator and working document
 

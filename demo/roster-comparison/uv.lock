@@ -21,10 +21,19 @@ wheels = [
 ]
 
 [[package]]
+name = "civic-schemas"
+version = "0.1.0"
+source = { git = "https://github.com/openstates/jurisdictions?subdirectory=schemas&rev=e53ae0d770ccd980b6865fe55033373445762ff3#e53ae0d770ccd980b6865fe55033373445762ff3" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[[package]]
 name = "civicpatch-roster-comparison"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "civic-schemas" },
     { name = "duckdb" },
     { name = "jsonschema" },
     { name = "openpyxl" },
@@ -40,6 +49,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "civic-schemas", git = "https://github.com/openstates/jurisdictions?subdirectory=schemas&rev=e53ae0d770ccd980b6865fe55033373445762ff3" },
     { name = "duckdb", specifier = ">=1.1" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "openpyxl", specifier = ">=3.1" },

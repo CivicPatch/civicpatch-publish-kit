@@ -10,8 +10,6 @@ run = "mise -C demo/firefox-extension run share"
 description = "Build and zip the Firefox extension, and serve the zip on :8769 to load on your own computer"
 
 [tasks.check]
-# The Python SDK is out of this check while it's reworked separately (2026-12-07); add
-# `mise -C sdks/python run check` back with it, and a root `schema` task for its schema.
 run = [
   "mise -C demo/simulator run check",
   "mise -C demo/firefox-extension run check",
@@ -29,7 +27,7 @@ description = "Rebuild demo/site without serving it"
 
 [tasks.fetch]
 run = "mise -C demo/roster-comparison run fetch"
-description = "Roster comparison: cache jurisdictional.org's council seats for the sample (spends free API reads; cached)"
+description = "Roster comparison: cache jurisdictional.org's council positions for the sample (spends free API reads; cached)"
 
 [tasks.feeds]
 run = "mise -C demo/roster-comparison run feeds"
