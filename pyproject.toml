@@ -1,0 +1,14 @@
+# Contract: only for editors opened at the repo root. Each sub-project's own pyproject.toml rules its checks; don't
+# replace this with a pyrightconfig.json, which would override them.
+[tool.pyright]
+include = ["demo/roster-comparison", "demo/simulator"]
+exclude = ["**/.venv", "**/__pycache__", "demo/roster-comparison/inputs", "demo/roster-comparison/prototype"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+reportMissingTypeStubs = false
+venvPath = "demo/roster-comparison"
+venv = ".venv"
+executionEnvironments = [
+    { root = "demo/roster-comparison" },
+    { root = "demo/simulator", extraPaths = ["demo/simulator/.venv/lib/python3.14/site-packages"] },
+]
