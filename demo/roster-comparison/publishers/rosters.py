@@ -1,36 +1,92 @@
-from collections.abc import Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Self, cast
 from uuid import UUID
 
 from civic_schemas.ids import generate_id, key_text
-from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
 from civic_schemas.person import Person
 from civic_schemas.post import Post
+from civic_schemas.shared.base import CivicModel
 from civic_schemas.shared.contact import ContactDetail, Link
+from civic_schemas.shared.dates import PartialDate, fuzzy_precedes
 from civic_schemas.shared.identifiers import Identifier, Identifiers
 from civic_schemas.shared.metadata import Metadata
 from civic_schemas.shared.review import Review, ReviewKind
-from civic_schemas.shared.source import Source, Sourcing
-from pydantic import HttpUrl, TypeAdapter, ValidationError
+from civic_schemas.shared.source import Source, SourceType, Sourcing
+from pydantic import BaseModel, ConfigDict, HttpUrl, RootModel, TypeAdapter, ValidationError, model_validator
 
-from labels import DIVISION
-from model import Publisher, Record
+from model import Publisher
+from publishers.membership import Membership
 
 _HTTP_URL = TypeAdapter(HttpUrl)
+_DATE: TypeAdapter[str] = TypeAdapter(PartialDate)
 
 
-@dataclass(frozen=True)
-class Roster:
+def _unknown_fields(value: object, at: str) -> Iterator[str]:
+    # Constraint: civic_schemas keeps a misspelled field quietly, and Metadata takes any key on purpose.
+    if isinstance(value, CivicModel) and not isinstance(value, Metadata):
+        yield from (f"{at}.{name}" for name in value.unknown_fields())
+    if isinstance(value, RootModel):
+        yield from _unknown_fields(cast(RootModel[object], value).root, at)
+    elif isinstance(value, BaseModel):
+        for name in type(value).model_fields:
+            yield from _unknown_fields(getattr(value, name), f"{at}.{name}" if at else name)
+    elif isinstance(value, (list, tuple)):
+        for item in cast(Iterable[object], value):
+            yield from _unknown_fields(item, at)
+    elif isinstance(value, dict):
+        for item in cast(dict[str, object], value).values():
+            yield from _unknown_fields(item, at)
+
+
+class Roster(BaseModel):
+    """Contract: one line of a publisher's file: an organization with its posts, and everyone in it now."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
     organization: Organization
     people: tuple[Person, ...]
     memberships: tuple[Membership, ...]
+
+    @model_validator(mode="after")
+    def check_whole(self) -> Self:
+        if unknown := sorted(set(_unknown_fields(self, ""))):
+            raise ValueError(f"not in civic_schemas: {', '.join(unknown)}")
+        people, posts = {p.id for p in self.people}, {p.id for p in self.organization.posts}
+        for m in self.memberships:
+            if m.person_id not in people or m.organization_id != self.organization.id:
+                raise ValueError(f"membership {m.id} names a person or an organization not on this line")
+            if m.post_id is not None and m.post_id not in posts:
+                raise ValueError(f"membership {m.id} names a post its organization doesn't have")
+        return self
 
 
 Ocdid = str
 RostersByJurisdiction = dict[Ocdid, list[Roster]]
 Problems = dict[Ocdid, list[str]]
+OrganizationKey = tuple[Ocdid, str]
+
+
+def organization_key(organization: Organization) -> OrganizationKey:
+    # Constraint: the publisher's own id outlasts a new name; civic_schemas' derived id does not.
+    own = next((i.value for i in organization.identifiers), "")
+    return str(organization.jurisdiction_id), own or organization.name
+
+
+@dataclass(frozen=True)
+class BadRow:
+    ocdid: Ocdid
+    what: str
+    holds: str | None = None  # Contract: an organization_key's second part; "" when the row doesn't say which; None holds nothing
+    organization_name: str = ""
+
+
+@dataclass(frozen=True)
+class Reading:
+    rosters: RostersByJurisdiction
+    bad_rows: list[BadRow]
+    answered: frozenset[Ocdid]  # Contract: the places it answered for: one it lists nobody in is here, one it failed on is not
 
 
 def person_id(publisher: Publisher, source_id: str) -> UUID:
@@ -110,21 +166,47 @@ def post_id(organization: Organization, label: str) -> UUID | None:
 
 
 def full_date(text: str) -> datetime | None:
-    # Constraint: valid_from stores "2022" as 2022-01-01, a day the source never gave.
+    # Constraint: civic_schemas stores "2022" as 2022-01-01, a day the source never gave.
     try:
         return datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
     except ValueError:
         return None
 
 
-def as_written(**values: str | list[str]) -> Metadata | None:
-    # Constraint: `valid_to` says the person has left; a source's end_date is often a term's scheduled end.
+def date_text(text: str) -> str | None:
+    try:
+        return _DATE.validate_python(text) if text else None
+    except ValidationError:
+        return None
+
+
+@dataclass(frozen=True)
+class Dates:
+    start: str | None = None
+    left: str | None = None
+    term_end: str | None = None
+    reviews: list[Review] = field(default_factory=list[Review])
+
+
+def dates(start: str, left: str = "", term_end: str = "") -> Dates:
+    began, gone, ends = date_text(start), date_text(left), date_text(term_end)
+    reviews = refused("partial_valid_from", start, began) + refused("partial_valid_to", left, gone) + refused("partial_term_end_date", term_end, ends)
+    if began and gone and fuzzy_precedes(gone, began):
+        return Dates(began, None, ends, reviews + refused("partial_valid_to", left, None, "before_start"))
+    return Dates(began, gone, ends, reviews)
+
+
+def metadata(**values: str | list[str]) -> Metadata | None:
     written = {k: v for k, v in values.items() if v}
     return Metadata.model_validate(written) if written else None
 
 
+# Constraint: our assumption, not the publisher's word; the page says so (render.py).
+ASSUMED_SOURCE_TYPE = SourceType.AI
+
+
 def pages(*urls: HttpUrl | None) -> dict[str, Source]:
-    return {f"page-{n}": Source(source_name=url.host or str(url), source_type="unknown", source_url=url)
+    return {f"page-{n}": Source(source_name=url.host or str(url), source_type=ASSUMED_SOURCE_TYPE, source_url=url)
             for n, url in enumerate((url for url in urls if url), start=1)}
 
 
@@ -138,7 +220,8 @@ def division_of_place(ocdid: str) -> str:
 
 
 WHY = {"invalid_value": "not usable", "outside_place": "not in this place",
-       "conflicting_division": "posts with this label name different divisions"}
+       "conflicting_division": "posts with this label name different divisions",
+       "before_start": "before the start date"}
 
 
 def left_out(roster: Roster) -> list[str]:
@@ -150,47 +233,14 @@ def left_out(roster: Roster) -> list[str]:
             for name, review in noted]
 
 
-def refusals(by_jurisdiction: RostersByJurisdiction) -> Problems:
-    return {ocdid: [line for roster in found for line in left_out(roster)] for ocdid, found in by_jurisdiction.items()}
+def held_back(row: BadRow) -> str:
+    if row.holds is None:
+        return row.what
+    return f"{row.what}; {row.organization_name or 'every organization here'} not updated this run"
 
 
-def joined(*several: Problems) -> Problems:
-    ocdids = dict.fromkeys(ocdid for problems in several for ocdid in problems)
-    lines = {ocdid: [line for problems in several for line in problems.get(ocdid, [])] for ocdid in ocdids}
-    return {ocdid: found for ocdid, found in lines.items() if found}
-
-
-def _detail(person: Person, kind: str) -> str:
-    return next((d.value for d in person.contact_details if d.type == kind), "")
-
-
-def _whole_label(label: str, leadership: list[str]) -> str:
-    extra = [title for title in leadership if title.lower() not in label.lower()]
-    said, _, last = label.rpartition(", ")
-    parts = [said, *extra, last] if DIVISION.fullmatch(last) else [label, *extra]
-    return ", ".join(part for part in parts if part)
-
-
-def _record(organization: Organization, person: Person, membership: Membership, leadership: list[str]) -> Record:
-    source_url = next((s.source_url for s in membership.sourcing.sources.values() if s.source_url), None)
-    dates = (membership.metadata.model_extra or {}) if membership.metadata else {}
-    return Record(
-        name=person.name, label=_whole_label(membership.label or "", leadership), organization_name=organization.name,
-        source_url=str(source_url) if source_url else "", email=_detail(person, "email"),
-        phone=_detail(person, "voice"), url=str(person.links[0].url) if person.links else "",
-        image=str(person.image.url) if person.image else "",
-        start_date=str(dates.get("start_date", "")), end_date=str(dates.get("end_date", "")))
-
-
-def records(rosters: list[Roster]) -> list[Record]:
-    out: list[Record] = []
-    for roster in rosters:
-        people = {p.id: p for p in roster.people}
-        concurrent = {p.id for p in roster.organization.posts if p.concurrent}
-        leadership: dict[UUID, list[str]] = {}
-        for m in roster.memberships:
-            if m.post_id in concurrent:
-                leadership.setdefault(m.person_id, []).append(m.role or "")
-        out += [_record(roster.organization, people[m.person_id], m, leadership.get(m.person_id, []))
-                for m in roster.memberships if m.post_id not in concurrent]
+def problems(rows: Iterable[BadRow]) -> Problems:
+    out: Problems = {}
+    for row in rows:
+        out.setdefault(row.ocdid, []).append(held_back(row))
     return out

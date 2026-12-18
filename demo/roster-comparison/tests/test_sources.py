@@ -1,8 +1,15 @@
+import json
 from datetime import UTC, datetime
+from email.message import Message
+from pathlib import Path
+from urllib.error import HTTPError
+
+import pytest
 
 from publishers import civicpatch, creyton, jurisdictional
-from publishers.rosters import left_out
+from publishers.rosters import BadRow, left_out
 
+TODAY = "2026-12-18"
 PLACE = "ocd-jurisdiction/country:us/state:ca/place:x/government"
 
 
@@ -61,7 +68,7 @@ def test_jurisdictional_open_position_is_a_post_no_one_holds():
     open_position = {**position({}), "id": 2, "label": "Council Member", "current_tenure": None}
     empty_response: dict[str, object] = {"data": [], "count": 0}
     cached = jurisdictional.Cached(place=[], positions=[position({}), open_position, empty_response])
-    [roster] = jurisdictional.rosters({PLACE: cached})[PLACE]
+    [roster] = jurisdictional.rosters({PLACE: cached}, TODAY)[PLACE]
     assert [p.label for p in roster.organization.posts] == ["Mayor", "Council Member"]
     assert [m.post_id for m in roster.memberships] == [roster.organization.posts[0].id]
 
@@ -71,7 +78,7 @@ def test_jurisdictional_gives_the_check_date_the_councils_contacts_the_portraits
     holder = {"id": 5, "ocd_id": "ocd-person/1", "full_name": "Ana Silva", "portrait": portrait}
     cached = jurisdictional.Cached(place=[], positions=[position({"person": holder, "verified_on": "2026-10-22"})],
                                    bodies=[{"id": 9, "website_url": "https://x.gov/council", "phone": "555-0100"}])
-    [roster] = jurisdictional.rosters({PLACE: cached})[PLACE]
+    [roster] = jurisdictional.rosters({PLACE: cached}, TODAY)[PLACE]
     [person], [membership], council = roster.people, roster.memberships, roster.organization
     assert membership.accurate_asof == datetime(2026, 10, 22, tzinfo=UTC)
     assert (str(council.url), [d.value for d in council.contact_details]) == ("https://x.gov/council", ["555-0100"])
@@ -81,13 +88,13 @@ def test_jurisdictional_gives_the_check_date_the_councils_contacts_the_portraits
 
 def test_jurisdictional_council_website_that_is_no_address_is_named():
     cached = jurisdictional.Cached(place=[], positions=[position({})], bodies=[{"id": 9, "website_url": "x.gov"}])
-    [roster] = jurisdictional.rosters({PLACE: cached})[PLACE]
+    [roster] = jurisdictional.rosters({PLACE: cached}, TODAY)[PLACE]
     assert roster.organization.url is None and left_out(roster) == ["City Council: url 'x.gov', not usable"]
 
 
 def test_jurisdictional_council_with_no_holder_is_left_out():
     cached = jurisdictional.Cached(place=[], positions=[{**position({}), "current_tenure": None}])
-    assert jurisdictional.rosters({PLACE: cached}) == {}
+    assert jurisdictional.rosters({PLACE: cached}, TODAY) == {}
 
 
 def test_jurisdictional_cites_its_own_source_else_the_persons_page_never_the_positions():
@@ -108,6 +115,40 @@ def test_jurisdictional_reads_wrapped_and_bare_rows():
     assert jurisdictional.data({"data": [{"id": 1}]}) == [{"id": 1}]
     assert jurisdictional.data({"data": {"id": 1}}) == [{"id": 1}]
     assert jurisdictional.data([{"id": 1}, "junk"]) == [{"id": 1}]
+
+
+def test_jurisdictional_skips_a_place_it_does_not_have(tmp_path: Path):
+    (tmp_path / "0614190").mkdir()
+    (tmp_path / "0614190" / "jid.json").write_text('{"data": [], "meta": {"total_count": 0}}')
+    jurisdictional.fetch("0614190", tmp_path)
+    assert [f.name for f in (tmp_path / "0614190").iterdir()] == ["jid.json"]
+
+
+def test_jurisdictional_state_fetch_reads_cities_only_and_passes_over_a_missing_record(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    sf = {"id": 2, "geoid": "0667000", "ocd_id": None, "governed_by_id": 9}
+    city = {"id": 1, "geoid": "0600001", "ocd_id": "ocd-division/x"}
+    census_place = {"id": 3, "geoid": "0600003", "ocd_id": None, "governed_by_id": None}
+    answers: dict[str, object] = {
+        "/jurisdictions?state=CA&level=place&per_page=500&page=1": {"data": [sf, city, census_place]},
+        "/jurisdictions/9/bodies": [{"id": 90, "legislative_type": "council"}],
+        "/jurisdictions/1/bodies": [],
+        "/bodies/90/positions": {"data": [{"id": i, "current_tenure": {"person": {"id": i}}} for i in (5, 6)]},
+        "/people/6": {"data": {"id": 6}}}
+    asked: list[str] = []
+
+    def get(url: str, path: Path) -> object:
+        asked.append(url.removeprefix(jurisdictional.API))
+        if asked[-1] not in answers:
+            raise HTTPError(url, 404, "gone", Message(), None)
+        return answers[asked[-1]]
+
+    def cached_or_get(url: str, path: Path) -> object:
+        return json.loads(path.read_text()) if path.exists() else get(url, path)
+
+    monkeypatch.setattr(jurisdictional, "_get", cached_or_get)
+    assert jurisdictional.fetch_state("ca", tmp_path) == ["0667000 person 5: HTTP 404"]
+    assert asked == [*list(answers)[:2], "/bodies/90/positions", "/jurisdictions/1/bodies", "/people/5", "/people/6"]
 
 
 def test_creyton_official_with_no_body_belongs_to_the_places_government():
@@ -141,7 +182,8 @@ def test_civicpatch_division_of_a_kind_we_have_no_word_for_is_a_district_and_one
 
 def test_civicpatch_bad_row_is_left_out_by_name():
     rows = [CIVICPATCH_ROW, {**CIVICPATCH_ROW, "person_id": None, "name": "Bo Li"}, {**CIVICPATCH_ROW, "name": None}]
-    assert civicpatch.bad_rows(rows, {PLACE}) == {PLACE: ["Bo Li: no person_id", "p1: no name"]}
+    assert civicpatch.bad_rows(rows, {PLACE}) == [
+        BadRow(PLACE, "Bo Li: no person_id", "o", "Council"), BadRow(PLACE, "p1: no name", "o", "Council")]
     [roster] = civicpatch.rosters(rows, {PLACE})[PLACE]
     assert [p.name for p in roster.people] == ["Ana Silva"]
 
@@ -150,7 +192,29 @@ def test_jurisdictional_bad_position_is_left_out_by_name():
     bad = [{**position({}), "id": 2, "label": ""}, {**position({}), "id": 3, "body": None},
            {**position({"person": {"id": None, "full_name": "Bo Li"}}), "id": 4}]
     cache = {PLACE: jurisdictional.Cached(place=[], positions=[position({}), *bad])}
-    assert jurisdictional.bad_rows(cache) == {PLACE: [
-        "position 2: no label", "position 3: its body has no id or name", "position 4: its holder has no id or name"]}
-    [roster] = jurisdictional.rosters(cache)[PLACE]
+    assert jurisdictional.bad_rows(cache) == [
+        BadRow(PLACE, "position 2: no label", "9", "City Council"), BadRow(PLACE, "position 3: its body has no id or name", ""),
+        BadRow(PLACE, "position 4: its holder has no id or name", "9", "City Council")]
+    [roster] = jurisdictional.rosters(cache, TODAY)[PLACE]
     assert [p.name for p in roster.people] == ["Ana Silva"]
+
+
+def test_jurisdictional_end_already_past_is_a_departure_and_one_to_come_a_terms_end():
+    def ends(end: str) -> tuple[str | None, str | None]:
+        when = jurisdictional.tenure_dates({"start_date": "2022", "end_date": end}, TODAY)
+        return when.left, when.term_end
+
+    assert [ends(e) for e in ("2026-12-17", "2025", "2026-12-18", "2026", "2028-11", "")] == [
+        ("2026-12-17", None), ("2025", None), (None, "2026-12-18"), (None, "2026"), (None, "2028-11"), (None, None)]
+
+
+def test_civicpatch_end_already_past_is_still_a_terms_end_because_civicpatch_lists_them_now():
+    [roster] = civicpatch.rosters([{**CIVICPATCH_ROW, "start_date": "2020-11", "end_date": "2024-11"}], {PLACE})[PLACE]
+    [membership] = roster.memberships
+    assert (membership.partial_valid_from, membership.partial_valid_to, membership.partial_term_end_date) == ("2020-11", None, "2024-11")
+
+
+def test_a_date_that_is_not_one_is_refused_by_name_and_the_row_kept():
+    [roster] = civicpatch.rosters([{**CIVICPATCH_ROW, "start_date": "soon", "end_date": "2028"}], {PLACE})[PLACE]
+    assert (roster.memberships[0].partial_valid_from, roster.memberships[0].partial_term_end_date) == (None, "2028")
+    assert left_out(roster) == ["Ana Silva: partial_valid_from 'soon', not usable"]

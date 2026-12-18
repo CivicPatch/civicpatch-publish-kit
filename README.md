@@ -6,12 +6,28 @@ each source to Open States' [civic_schemas](https://github.com/openstates/jurisd
 | Folder | What |
 |---|---|
 | `schema/` | The update format as a JSON Schema |
+| `proposals/` | Changes we'd like in `civic_schemas`, drafted and not sent: [Membership dates](proposals/civic-schemas-membership-dates.md) |
 | `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
 | `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of feeds added by URL |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
 Each demo is its own project with its own `mise.toml`. Every command a person runs is a plain task in the
 root `mise.toml` (`mise run <name>`; `mise tasks` lists them).
+
+## Our changes to civic_schemas
+
+Our records are Open States' [civic_schemas](https://github.com/openstates/jurisdictions) models, unchanged except for
+what is listed here. Each change is a subclass that only adds fields, so their models still read our records. A new
+change gets a row here in the same commit.
+
+| Their model | Our subclass | Field we add | Why |
+|---|---|---|---|
+| `Membership` | [`Membership`](demo/roster-comparison/publishers/membership.py) | `partial_valid_from` | `valid_from` turns "2022" into January 1, 2022; this keeps what the source said |
+| `Membership` | same | `partial_valid_to` | The same, for `valid_to` |
+| `Membership` | same | `partial_term_end_date` | When this person's term is due to end. Theirs has one end date per Post (`term.last_known_term_end_date`), and a Post's holders can have different ones |
+
+Set only the `partial_` field when the source gives a date without a time; the subclass fills `valid_from` and `valid_to`
+by their first-day rule.
 
 ## Development
 

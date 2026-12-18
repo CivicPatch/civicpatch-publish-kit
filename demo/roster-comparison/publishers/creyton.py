@@ -1,7 +1,7 @@
+from dataclasses import replace
 from pathlib import Path
 
 import openpyxl
-from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization, OrganizationClassificationEnum
 from civic_schemas.person import OtherName, Person
 from civic_schemas.post import Post, PostClassificationEnum, SelectionEnum, Term
@@ -10,17 +10,20 @@ from civic_schemas.shared.review import Review
 from civic_schemas.shared.source import Source
 
 from labels import DIVISION
+from publishers.membership import Membership
 from publishers.rosters import (
-    Problems,
+    ASSUMED_SOURCE_TYPE,
+    BadRow,
     Roster,
     RostersByJurisdiction,
-    as_written,
+    dates,
     division_conflicts,
     division_of_place,
     email_detail,
     full_date,
     identifiers,
     links,
+    metadata,
     one_per_label,
     person_id,
     phone_detail,
@@ -104,7 +107,7 @@ def sources(evidence: dict[str, Row], *source_ids: object) -> dict[str, Source]:
 def source(row: Row) -> Source:
     return Source(
         source_name=text(row["publisher"]),
-        source_type="unknown",
+        source_type=ASSUMED_SOURCE_TYPE,
         source_url=web_url(text(row["url"])),
         source_description=text(row["title"]) or None,
         publication_date=full_date(text(row["published_at"])),
@@ -206,24 +209,35 @@ def term_problem(term: Row, people: dict[str, Row], offices: dict[str, Row], bod
     return "" if text(term["title"]) else "no title"
 
 
-def bad_rows(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> Problems:
-    ocdids = {text(j["jurisdiction_id"]): ocdid_by_geoid[text(j["geoid"])] for j in tabs["01_Jurisdiction"]
-              if text(j["geoid"]) in ocdid_by_geoid}
+def bad_rows(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> list[BadRow]:
+    places = {text(j["jurisdiction_id"]): j for j in tabs["01_Jurisdiction"] if text(j["geoid"]) in ocdid_by_geoid}
     people, offices = by(tabs["05_Person"], "person_id"), by(tabs["04_Office"], "office_id")
     bodies = by(tabs["03_Body"], "body_id")
+
+    def place_of(row: Row) -> Row:
+        return places.get(text(row["jurisdiction_id"]), {})
+
+    def bad(row: Row, what: str) -> BadRow:
+        return BadRow(ocdid_by_geoid[text(place_of(row)["geoid"])], what)
+
+    def held(term: Row, why: str) -> BadRow:
+        body_id = text(term["body_id"])
+        name = text(bodies.get(body_id, {}).get("name")) or body_id or government_name(place_of(term))
+        return replace(bad(term, f"{text(term['role_term_id'])}: {why}"), holds=body_id or name, organization_name=name)
+
     terms = [t for t in tabs["06_RoleTerm"] if text(t["status"]) == "CURRENT"]
     holders = {text(t["person_id"]) for t in terms}
-    found = [(t, f"{text(t['role_term_id'])}: {why}") for t in terms if (why := term_problem(t, people, offices, bodies))]
-    found += [(o, f"{text(o['office_id'])}: a vacant office with no name") for o in tabs["04_Office"]
-              if text(o["occupancy_status"]) == "VACANT" and not text(o["office_name"])]
-    found += [(role, f"{leader}, {text(role['role_title'])}: no current term")
-              for leader, held in leadership(tabs["07_LeadershipRole"], offices).items() if leader not in holders
-              for role in held]
-    out: Problems = {}
-    for row, line in found:
-        if ocdid := ocdids.get(text(row["jurisdiction_id"])):
-            out.setdefault(ocdid, []).append(line)
-    return out
+    leaders = leadership(tabs["07_LeadershipRole"], offices)
+    return [
+        *(held(t, why) for t in terms if place_of(t) and (why := term_problem(t, people, offices, bodies))),
+        *(bad(o, f"{text(o['office_id'])}: a vacant office with no name") for o in tabs["04_Office"]
+          if place_of(o) and text(o["occupancy_status"]) == "VACANT" and not text(o["office_name"])),
+        *(bad(role, f"{leader}, {text(role['role_title'])}: no current term") for leader, roles in leaders.items()
+          if leader not in holders for role in roles if place_of(role))]
+
+
+def answered(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> frozenset[str]:
+    return frozenset(ocdid_by_geoid[g] for j in tabs["01_Jurisdiction"] if (g := text(j["geoid"])) in ocdid_by_geoid)
 
 
 def leadership_post(role: Row) -> Post:
@@ -232,19 +246,20 @@ def leadership_post(role: Row) -> Post:
 
 
 def leadership_membership(role: Row, organization: Organization, evidence: dict[str, Row]) -> Membership:
-    title = text(role["role_title"])
+    title, when = text(role["role_title"]), dates(text(role["valid_from"]), term_end=text(role["valid_to"]))
     return Membership(
         person_id=person_id("creyton", text(role["person_id"])),
         organization_id=organization.id,
         post_id=post_id(organization, title),
         role=title,
         label=title,
-        valid_from=full_date(text(role["valid_from"])),
+        partial_valid_from=when.start,
+        partial_term_end_date=when.term_end,
         updated_at=full_date(text(role["row_updated_at"])),
         identifiers=identifiers("creyton", "leadership", text(role["leadership_id"])),
         sourcing=sourcing("creyton", "label", sources(evidence, role["source_ids"])),
-        metadata=as_written(start_date=text(role["valid_from"]), end_date=text(role["valid_to"]),
-                            confidence=text(role["confidence"])))
+        reviews=when.reviews,
+        metadata=metadata(confidence=text(role["confidence"])))
 
 
 def rosters(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> RostersByJurisdiction:
@@ -259,20 +274,23 @@ def rosters(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> RostersByJurisdiction
         return divisions.get(text(office["represented_division_id"]), {})
 
     def membership(term: Row, organization: Organization) -> Membership:
+        # Constraint: only rows Creyton calls CURRENT get here, so its valid_to is when the term ends, not a departure.
         office, title = offices[text(term["office_id"])], text(term["title"])
+        when = dates(text(term["valid_from"]), term_end=text(term["valid_to"]))
         return Membership(
             person_id=person_id("creyton", text(term["person_id"])),
             organization_id=organization.id,
             post_id=post_id(organization, post_label(office, division_of(office))),
             role=office_role(office) or title,
             label=", ".join(part for part in (title, office_division(division_of(office))) if part),
-            valid_from=full_date(text(term["valid_from"])),
+            partial_valid_from=when.start,
+            partial_term_end_date=when.term_end,
             updated_at=full_date(text(term["row_updated_at"])),
             identifiers=identifiers("creyton", "role_term", text(term["role_term_id"])),
             sourcing=sourcing("creyton", "label", sources(evidence, term["source_ids"],
                                                people[text(term["person_id"])]["source_ids"])),
-            metadata=as_written(start_date=text(term["valid_from"]), end_date=text(term["valid_to"]),
-                                selection_date=text(term["selection_date"]), confidence=text(term["confidence"])))
+            reviews=when.reviews,
+            metadata=metadata(selection_date=text(term["selection_date"]), confidence=text(term["confidence"])))
 
     def roster(place: Row, body_id: str, terms: list[Row], vacant: list[Row]) -> Roster:
         ocdid, body = ocdid_by_geoid[text(place["geoid"])], bodies.get(body_id, {})
@@ -291,9 +309,9 @@ def rosters(tabs: Tabs, ocdid_by_geoid: dict[str, str]) -> RostersByJurisdiction
             identifiers=identifiers("creyton", "body", body_id),
             sourcing=sourcing("creyton", "name", sources(evidence, body.get("source_ids"))),
             reviews=[*(r for found in outside.values() for r in found), *division_conflicts(posts)])
-        return Roster(organization, tuple(person(people[h], evidence) for h in holders),
-                      (*(membership(t, organization) for t in terms),
-                       *(leadership_membership(r, organization, evidence) for r in roles)))
+        return Roster(organization=organization, people=tuple(person(people[h], evidence) for h in holders),
+                      memberships=(*(membership(t, organization) for t in terms),
+                                   *(leadership_membership(r, organization, evidence) for r in roles)))
 
     def by_body(rows: list[Row], column: str, value: str) -> dict[tuple[str, str], list[Row]]:
         found: dict[tuple[str, str], list[Row]] = {}

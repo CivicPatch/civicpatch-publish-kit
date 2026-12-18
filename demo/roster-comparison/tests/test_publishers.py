@@ -1,6 +1,6 @@
 """Each publisher's shell, on small hand-made sources of the real shape (raw data stays out of git): civicpatch's
-Parquet, Creyton's workbook, jurisdictional's recorded responses. Each feed must pass update.v1, and a rerun must
-write the same bytes except `time` and `id`."""
+Parquet, Creyton's workbook, jurisdictional's recorded responses. Each file must read back as it was written, and a
+rerun must write the same bytes."""
 
 import json
 import urllib.request
@@ -9,39 +9,34 @@ from pathlib import Path
 import duckdb
 import openpyxl
 import pytest
-from jsonschema import Draft202012Validator
 
-from feed import files, update_v1
-from model import Publisher, Record
+from compare import source_urls
+from feed import file
+from model import Official
+from officials import label_of, officials
 from publishers import civicpatch, creyton, jurisdictional, rosters
+from publishers.rosters import BadRow
 
-VALIDATOR = Draft202012Validator(json.loads((Path(__file__).parents[3] / "schema" / "update.v1.json").read_text()))
 GEOID = "0600001"
 PLACE = "ocd-jurisdiction/country:us/state:ca/place:x/government"
 OCDID_BY_GEOID = {GEOID: PLACE}
 DISTRICT = "ocd-division/country:us/state:ca/place:x/council_district:3"
-TIME, LATER = "2026-12-11T00:00:00Z", "2026-12-12T00:00:00Z"
+TODAY = "2026-12-18"
 
 
-def flat(by_jurisdiction: rosters.RostersByJurisdiction) -> dict[str, list[Record]]:
+def listed(by_jurisdiction: rosters.RostersByJurisdiction) -> list[Official]:
     assert [line for found in by_jurisdiction.values() for roster in found for line in rosters.left_out(roster)] == []
-    return {ocdid: rosters.records(found) for ocdid, found in by_jurisdiction.items()}
+    return officials(by_jurisdiction[PLACE])
 
 
-def feed_of(publisher: Publisher, by_subject: dict[str, list[Record]], time: str) -> list[update_v1.Json]:
-    events = update_v1.build(publisher, f"https://{publisher}.example", by_subject, time).events
-    assert events and [p for e in events for p in update_v1.schema_problems(VALIDATOR, e)] == []
-    return events
+def contacts(official: Official) -> list[str]:
+    return [detail.value for detail in official.person.contact_details]
 
 
-def without_time_and_id(events: list[update_v1.Json]) -> str:
-    return files.jsonl({k: v for k, v in e.items() if k not in ("time", "id")} for e in events)
-
-
-def assert_publishes(publisher: Publisher, by_subject: dict[str, list[Record]], again: dict[str, list[Record]]):
-    first, second = feed_of(publisher, by_subject, TIME), feed_of(publisher, again, LATER)
-    assert without_time_and_id(first) == without_time_and_id(second)
-    assert files.jsonl(first) == files.jsonl(feed_of(publisher, again, TIME))
+def assert_publishes(first: rosters.RostersByJurisdiction, again: rosters.RostersByJurisdiction):
+    lines = file.lines(first[PLACE])
+    assert file.parsed(lines) == first[PLACE]
+    assert file.lines(again[PLACE]) == lines
 
 
 # ---- civicpatch: a folder of Parquet tables shaped like cdn.civicpatch.org/parquet ----------------------------
@@ -74,13 +69,16 @@ def civicpatch_parquet(folder: Path) -> str:
     return str(folder)
 
 
-def test_civicpatch_parquet_becomes_a_valid_feed_and_reruns_the_same(tmp_path: Path):
+def test_civicpatch_parquet_becomes_a_file_and_reruns_the_same(tmp_path: Path):
     memberships, places = civicpatch.load(civicpatch_parquet(tmp_path))
-    by_subject = flat(civicpatch.rosters(memberships, {PLACE}))
-    assert sorted((r.name, r.label, r.email, r.start_date) for r in by_subject[PLACE]) == [
-        ("Ana Silva", "Mayor", "ana@x.gov", "2022-12-01"), ("Bo Li", "Council Member, District 3", "", "2024-12-01")]
+    found = civicpatch.rosters(memberships, {PLACE})
+    assert sorted((o.person.name, label_of(h), contacts(o), h.membership.partial_valid_from, h.membership.partial_term_end_date)
+                  for o in listed(found) for h in o.held) == [
+        ("Ana Silva", "Mayor", ["ana@x.gov", "555-0100"], "2022-12-01", None),
+        ("Bo Li", "Council Member, District 3", [], "2024-12-01", "2028-12-01")]
     assert civicpatch.websites(places, {PLACE}) == {PLACE: "https://x.gov"}
-    assert_publishes("civicpatch", by_subject, flat(civicpatch.rosters(civicpatch.load(str(tmp_path))[0], {PLACE})))
+    assert civicpatch.answered(places, {PLACE, "elsewhere"}) == {PLACE}
+    assert_publishes(found, civicpatch.rosters(civicpatch.load(str(tmp_path))[0], {PLACE}))
 
 
 # ---- Creyton: a workbook with the tabs and columns the module reads -------------------------------------------
@@ -153,14 +151,21 @@ def creyton_workbook(path: Path) -> Path:
     return path
 
 
-def test_creyton_workbook_becomes_a_valid_feed_and_reruns_the_same(tmp_path: Path):
+def test_creyton_workbook_becomes_a_file_and_reruns_the_same(tmp_path: Path):
     workbook = creyton_workbook(tmp_path / "factory.xlsx")
-    by_subject = flat(creyton.rosters(creyton.load(workbook), OCDID_BY_GEOID))
-    assert [(r.name, r.label, r.organization_name, r.source_url) for r in by_subject[PLACE]] == [
-        ("Ana Silva", "Mayor", "X City Council", "https://x.gov/mayor"),
-        ("Bo Li", "Council Member, Vice Mayor, District 3", "X City Council", "https://x.gov/council"),
-        ("Cy Ray", "City Clerk", "City of X", "https://x.gov/council")]
-    assert_publishes("creyton", by_subject, flat(creyton.rosters(creyton.load(workbook), OCDID_BY_GEOID)))
+    found = creyton.rosters(creyton.load(workbook), OCDID_BY_GEOID)
+    assert [(o.person.name, label_of(h), h.organization.name, source_urls(h)[:1]) for o in listed(found) for h in o.held] == [
+        ("Ana Silva", "Mayor", "X City Council", ["https://x.gov/mayor"]),
+        ("Bo Li", "Council Member, District 3", "X City Council", ["https://x.gov/council"]),
+        ("Bo Li", "Vice Mayor", "X City Council", ["https://x.gov/council"]),
+        ("Cy Ray", "City Clerk", "City of X", ["https://x.gov/council"])]
+    assert creyton.answered(creyton.load(workbook), {**OCDID_BY_GEOID, "0699999": "elsewhere"}) == {PLACE}
+    assert_publishes(found, creyton.rosters(creyton.load(workbook), OCDID_BY_GEOID))
+
+
+def test_creyton_dates_are_kept_as_written_and_a_current_terms_end_is_no_departure(tmp_path: Path):
+    bo = next(m for m in creyton_council(tmp_path).memberships if m.label == "Council Member, District 3")
+    assert (bo.partial_valid_from, bo.partial_valid_to, bo.partial_term_end_date) == ("2024", None, "2028-12")
 
 
 def creyton_council(tmp_path: Path) -> rosters.Roster:
@@ -189,14 +194,6 @@ def test_creyton_leader_whose_term_is_titled_by_the_leadership_role_still_holds_
     assert [(m.role, posts[m.post_id].role, posts[m.post_id].concurrent)
             for m in council.memberships if m.person_id == bo and m.post_id] == [
         ("Council Member", "Council Member", False), ("Vice Mayor", "Vice Mayor", True)]
-    assert "Vice Mayor, District 3" in [r.label for r in flat(found)[PLACE]]
-
-
-def test_creyton_leadership_title_goes_before_the_district_even_when_the_offices_title_names_it_too(tmp_path: Path):
-    tabs = creyton.load(creyton_workbook(tmp_path / "factory.xlsx"))
-    next(t for t in tabs["06_RoleTerm"] if t["role_term_id"] == "t-2")["title"] = "Council Member, District 3"
-    assert "Council Member, District 3, Vice Mayor, District 3" in [
-        r.label for r in flat(creyton.rosters(tabs, OCDID_BY_GEOID))[PLACE]]
 
 
 def creyton_tabs(tmp_path: Path) -> creyton.Tabs:
@@ -208,7 +205,7 @@ def row(tabs: creyton.Tabs, tab: str, column: str, value: str) -> dict[str, obje
 
 
 def test_creyton_sample_has_no_bad_rows(tmp_path: Path):
-    assert creyton.bad_rows(creyton_tabs(tmp_path), OCDID_BY_GEOID) == {}
+    assert creyton.bad_rows(creyton_tabs(tmp_path), OCDID_BY_GEOID) == []
 
 
 @pytest.mark.parametrize(("tab", "column", "value", "change", "why"), [
@@ -222,16 +219,27 @@ def test_creyton_bad_row_is_left_out_by_name_and_the_rest_still_publish(
         tmp_path: Path, tab: str, column: str, value: str, change: dict[str, object], why: str):
     tabs = creyton_tabs(tmp_path)
     row(tabs, tab, column, value).update(change)
-    assert why in creyton.bad_rows(tabs, OCDID_BY_GEOID)[PLACE]
-    assert [r.name for r in flat(creyton.rosters(tabs, OCDID_BY_GEOID))[PLACE]] == ["Ana Silva", "Cy Ray"]
-    assert creyton.bad_rows(tabs, {}) == {}
+    [bad] = [r for r in creyton.bad_rows(tabs, OCDID_BY_GEOID) if r.holds is not None]
+    body = "gone" if change == {"body_id": "gone"} else "b-council"
+    assert (bad.ocdid, bad.what, bad.holds) == (PLACE, why, body)
+    assert [o.person.name for o in listed(creyton.rosters(tabs, OCDID_BY_GEOID))] == ["Ana Silva", "Cy Ray"]
+    assert creyton.bad_rows(tabs, {}) == []
+
+
+def test_creyton_bad_row_of_an_official_with_no_body_holds_the_places_government(tmp_path: Path):
+    tabs = creyton_tabs(tmp_path)
+    row(tabs, "06_RoleTerm", "role_term_id", "t-3")["title"] = None
+    government = creyton.rosters(creyton_tabs(tmp_path), OCDID_BY_GEOID)[PLACE][1].organization
+    assert creyton.bad_rows(tabs, OCDID_BY_GEOID) == [BadRow(PLACE, "t-3: no title", "City of X", "City of X")]
+    assert rosters.organization_key(government) == (PLACE, "City of X")
 
 
 def test_creyton_names_a_leader_with_no_current_term_and_a_vacant_office_with_no_name(tmp_path: Path):
     tabs = creyton_tabs(tmp_path)
     tabs["06_RoleTerm"] = [t for t in tabs["06_RoleTerm"] if t["role_term_id"] != "t-2"]
     row(tabs, "04_Office", "office_id", "o-d4")["office_name"] = None
-    assert creyton.bad_rows(tabs, OCDID_BY_GEOID) == {PLACE: ["o-d4: a vacant office with no name", "p-bo, Vice Mayor: no current term"]}
+    assert creyton.bad_rows(tabs, OCDID_BY_GEOID) == [
+        BadRow(PLACE, "o-d4: a vacant office with no name"), BadRow(PLACE, "p-bo, Vice Mayor: no current term")]
     assert "Council Member" not in str([p.label for r in creyton.rosters(tabs, OCDID_BY_GEOID)[PLACE] for p in r.organization.posts])
 
 
@@ -298,7 +306,7 @@ def jurisdictional_cache(folder: Path) -> Path:
     return folder
 
 
-def test_jurisdictional_positions_and_person_records_become_a_valid_feed_and_a_rerun_reads_nothing(
+def test_jurisdictional_positions_and_person_records_become_a_file_and_a_rerun_reads_nothing(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     cache = jurisdictional_cache(tmp_path)
 
@@ -308,10 +316,25 @@ def test_jurisdictional_positions_and_person_records_become_a_valid_feed_and_a_r
     monkeypatch.setattr(urllib.request, "urlopen", no_reads)
     jurisdictional.fetch(GEOID, cache)
     cached = jurisdictional.load(OCDID_BY_GEOID, cache)
-    by_subject = flat(jurisdictional.rosters(cached))
-    assert [(r.name, r.source_url, r.email, r.url, r.image) for r in by_subject[PLACE]] == [
-        ("Ana Silva", "https://x.gov/council", "ana@x.gov", "https://x.gov/ana", "https://jurisdictional.example/ana.webp"),
-        ("Bo Li", "https://jurisdictional.org/people/6", "", "", "https://x.gov/bo.jpg")]
+    found = jurisdictional.rosters(cached, TODAY)
+    assert [(o.person.name, source_urls(o.held[0]), contacts(o), [str(link.url) for link in o.person.links],
+             str(o.person.image and o.person.image.url)) for o in listed(found)] == [
+        ("Ana Silva", ["https://x.gov/council"], ["ana@x.gov"], ["https://x.gov/ana"], "https://jurisdictional.example/ana.webp"),
+        ("Bo Li", ["https://jurisdictional.org/people/6"], [], [], "https://x.gov/bo.jpg")]
     assert jurisdictional.place_pages(cached) == {PLACE: "https://jurisdictional.org/jurisdictions/42"}
-    assert_publishes("jurisdictional", by_subject,
-                     flat(jurisdictional.rosters(jurisdictional.load(OCDID_BY_GEOID, cache))))
+    assert (jurisdictional.answered(cached), jurisdictional.unfetched(cached).people) == ({PLACE}, frozenset())
+    assert_publishes(found, jurisdictional.rosters(jurisdictional.load(OCDID_BY_GEOID, cache), TODAY))
+
+
+@pytest.mark.parametrize("missing", ["jid.json", "bodies.json", "positions-7.json"])
+def test_jurisdictional_place_with_a_read_still_missing_has_not_answered(tmp_path: Path, missing: str):
+    cache = jurisdictional_cache(tmp_path)
+    (cache / GEOID / missing).unlink()
+    assert jurisdictional.answered(jurisdictional.load(OCDID_BY_GEOID, cache)) == frozenset()
+
+
+def test_jurisdictional_person_is_unfetched_until_their_own_record_is_read(tmp_path: Path):
+    cache = jurisdictional_cache(tmp_path)
+    (cache / GEOID / "people-6.json").unlink()
+    assert jurisdictional.unfetched(jurisdictional.load(OCDID_BY_GEOID, cache)).people == {
+        rosters.person_id("jurisdictional", "6")}

@@ -60,10 +60,17 @@ h4 { font-size: 1.05rem; margin: 0; padding: .5rem .8rem; background: var(--surf
 .scroll table { margin: 0; min-width: 34rem; }
 .scroll th:first-child { position: sticky; left: 0; background: var(--bg); }
 .scroll thead th:first-child, tr.org th { background: var(--bg); }
+/* A person's later rows start at the second column: only the name stays in view. */
+.scroll tbody tr > th[scope=row].note:first-child { position: static; }
+.scroll tr.group th:first-child { background: var(--surface); }
 td { overflow-wrap: anywhere; }
+.mark { display: inline-block; padding: 0 .35rem; border: 1px solid var(--border); border-radius: 3px; font-size: .75rem;
+  line-height: 1.4; color: var(--text); white-space: nowrap; }
+.mark.unstated { border-style: dashed; color: var(--muted); }
+tr.group th, tr.group td { background: var(--surface); font-weight: 600; }
 td.extra { box-shadow: inset 3px 0 0 var(--accent); }
 .extra { color: var(--accent); font-weight: 600; }
-table.fields th[scope=rowgroup] { border-bottom: 2px solid var(--line); }
+table.fields th[scope=rowgroup], table.people th[scope=rowgroup] { border-bottom: 2px solid var(--line); }
 
 /* One column below 48rem: the place list moves above the detail as a short scrolling list. */
 @media (max-width: 48rem) {

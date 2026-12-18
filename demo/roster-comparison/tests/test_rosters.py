@@ -1,15 +1,17 @@
 from uuid import UUID
 
 import pytest
-from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
 from civic_schemas.person import Person
 from civic_schemas.post import Post
 from civic_schemas.shared.image import Image
+from pydantic import ValidationError
 
+from publishers.membership import Membership
 from publishers.rosters import (
+    BadRow,
     Roster,
-    as_written,
+    dates,
     division_conflicts,
     email_detail,
     full_date,
@@ -19,7 +21,7 @@ from publishers.rosters import (
     pages,
     person_id,
     post_id,
-    records,
+    problems,
     refused,
     sourcing,
     web_url,
@@ -66,16 +68,6 @@ def test_posts_sharing_a_label_but_not_a_division_keep_no_division_and_say_so():
     assert division_conflicts(posts[:1]) == []
 
 
-def test_a_concurrent_post_joins_the_label_of_the_holders_other_post():
-    organization = council(post("s1", "District 3"), Post(label="Vice Mayor", concurrent=True))
-    person = Person(id=person_id("x", "p1"), name="Ana Silva")
-    held = [Membership(person_id=person_id("x", "p1"), organization_id=organization.id, post_id=p.id, role=role, label=label)
-            for p, role, label in zip(organization.posts, ("Council Member", "Vice Mayor"),
-                                      ("Council Member, District 3", "Vice Mayor"))]
-    assert [r.label for r in records([Roster(organization, (person,), tuple(held))])] == [
-        "Council Member, Vice Mayor, District 3"]
-
-
 def test_a_post_is_found_by_its_label_however_spaced():
     organization = council(post("s1", "District 3"))
     assert post_id(organization, "district  3") == organization.posts[0].id
@@ -93,21 +85,43 @@ def test_only_a_full_date_becomes_a_date():
     assert [full_date(text) for text in ("", "2022", "2022-06", "2022-02-30")] == [None] * 4
 
 
-def roster_of(person: Person, start: str = "", end: str = "") -> Roster:
+def roster_of(person: Person) -> Roster:
     organization = council(post("s1"))
-    membership = Membership(person_id=person.id or UUID(int=0), organization_id=organization.id, label="Council Member, Vice Mayor",
-                            sourcing=sourcing("x", "label", pages(web_url("https://x.gov/council"))),
-                            metadata=as_written(start_date=start, end_date=end))
-    return Roster(organization, (person,), (membership,))
+    membership = Membership(person_id=person.id or UUID(int=0), organization_id=organization.id, label="Council Member",
+                            sourcing=sourcing("x", "label", pages(web_url("https://x.gov/council"))))
+    return Roster(organization=organization, people=(person,), memberships=(membership,))
 
 
-def test_a_record_has_the_whole_label_and_the_dates_as_written():
-    roster = roster_of(Person(id=person_id("x", "p1"), name="Ana Silva"), "2022", "2028-11")
-    [record] = records([roster])
-    assert (record.name, record.label, record.organization_name, record.source_url) == (
-        "Ana Silva", "Council Member, Vice Mayor", "X City Council", "https://x.gov/council")
-    assert (record.start_date, record.end_date) == ("2022", "2028-11")
-    assert roster.memberships[0].valid_to is None
+def test_dates_stay_as_written_and_a_departure_before_the_start_is_refused():
+    assert dates("2022", term_end="2028-11") == dates("2022", "", "2028-11")
+    found = dates("2022-06", left="2021", term_end="soon")
+    assert (found.start, found.left, found.term_end) == ("2022-06", None, None)
+    assert [(r.field, r.from_value, r.code) for r in found.reviews] == [
+        ("partial_term_end_date", "soon", "invalid_value"), ("partial_valid_to", "2021", "before_start")]
+
+
+def test_a_line_refuses_another_key_a_misspelled_field_and_a_membership_it_cannot_place():
+    line = roster_of(Person(id=person_id("x", "p1"), name="Ana Silva")).model_dump(mode="json")
+    assert Roster.model_validate(line).people[0].name == "Ana Silva"
+    with pytest.raises(ValidationError, match="Extra inputs"):
+        Roster.model_validate({**line, "publisher": "x"})
+    with pytest.raises(ValidationError, match="people.emial"):
+        Roster.model_validate({**line, "people": [{**line["people"][0], "emial": "ana@x.gov"}]})
+    with pytest.raises(ValidationError, match="people.identifiers.vale"):
+        Roster.model_validate({**line, "people": [{**line["people"][0], "identifiers": [
+            {"authority": "x", "id_type": "person", "value": "1", "vale": "2"}]}]})
+    with pytest.raises(ValidationError, match="not on this line"):
+        Roster.model_validate({**line, "people": []})
+    with pytest.raises(ValidationError, match="a post its organization doesn't have"):
+        Roster.model_validate({**line, "memberships": [
+            {**line["memberships"][0], "id": None, "post_id": str(person_id("x", "p9"))}]})
+
+
+def test_a_bad_row_names_the_organization_it_holds_back():
+    rows = [BadRow("a", "t-1: no title", "b1", "X City Council"), BadRow("a", "t-2: no body", ""), BadRow("b", "Bo: no current term")]
+    assert problems(rows) == {
+        "a": ["t-1: no title; X City Council not updated this run", "t-2: no body; every organization here not updated this run"],
+        "b": ["Bo: no current term"]}
 
 
 def test_a_refused_value_is_a_review_on_the_person_and_is_named():
@@ -117,4 +131,4 @@ def test_a_refused_value_is_a_review_on_the_person_and_is_named():
     roster = roster_of(person)
     assert left_out(roster) == [
         "Ana Silva: contact_details 'ana at x.gov', not usable", "Ana Silva: image 'img/ana.jpg', not usable"]
-    assert [(r.email, r.image) for r in records([roster])] == [("", "")]
+    assert person.contact_details == [] and person.image is None
