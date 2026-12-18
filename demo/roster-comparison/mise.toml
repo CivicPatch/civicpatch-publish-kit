@@ -1,0 +1,36 @@
+[tools]
+uv = "0.11"
+
+[tasks.fetch]
+run = "uv run python -m publishers.jurisdictional"
+description = "Fetch jurisdictional.org's council seats for sample.tsv into inputs/ (cached: a rerun spends no reads)"
+
+[tasks.feeds]
+run = "uv run python -m publishers.publish \"$CREYTON_WORKBOOK\""
+description = "Run the three publishers: each one's source -> update.v1 CloudEvents in feeds/<publisher>/ (CREYTON_WORKBOOK = the .xlsx path)"
+
+[tasks.build]
+depends = ["feeds"]
+run = "uv run python build.py ${STATE:-ca}"
+description = "Write page/index.html for one state (STATE, default ca), comparing what its three feeds carry"
+
+[tasks.serve]
+depends = ["build"]
+run = "uv run python -m http.server 8771 --bind ${DEMO_HOST:-127.0.0.1} --directory page"
+description = "Rebuild, then serve the page on :8771; on 127.0.0.1, or DEMO_HOST"
+
+[tasks.test]
+run = "uv run pytest -q"
+description = "Run the roster comparison's tests"
+
+[tasks.lint]
+run = "uv run ruff check ."
+description = "Run ruff on the roster comparison"
+
+[tasks.typecheck]
+run = "uv run pyright"
+description = "Type-check the roster comparison, strict"
+
+[tasks.check]
+depends = ["lint", "typecheck", "test"]
+description = "Lint, type-check and test the roster comparison"

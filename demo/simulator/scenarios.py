@@ -20,14 +20,14 @@ POLICY = Policy(verified=frozenset({EMPOWERED, OTHER}), organizations=frozenset(
                 may_mark_human=frozenset({EMPOWERED, OTHER}))
 PERSON = {"type": "human", "id": "staff-42"}
 
-JANE = {"name": "Jane Doe", "label": "Council Member, District 1", "organization_label": COUNCIL}
-BOB = {"name": "Bob Ray", "label": "Council Member, District 2", "organization_label": COUNCIL}
-MIA = {"name": "Mia Lee", "label": "Mayor", "organization_label": COUNCIL}
+JANE = {"name": "Jane Doe", "label": "Council Member, District 1", "organization_name": COUNCIL}
+BOB = {"name": "Bob Ray", "label": "Council Member, District 2", "organization_name": COUNCIL}
+MIA = {"name": "Mia Lee", "label": "Mayor", "organization_name": COUNCIL}
 NAMES_7 = [f"P{i} Person" for i in range(1, 8)]
-SEVEN = [{"name": n, "label": f"Seat {i}", "organization_label": COUNCIL} for i, n in enumerate(NAMES_7, 1)]
+SEVEN = [{"name": n, "label": f"Seat {i}", "organization_name": COUNCIL} for i, n in enumerate(NAMES_7, 1)]
 SIX = SEVEN[:6]
-PAT = {"name": "Pat Ng", "label": "Commissioner", "organization_label": PARKS}
-SAM = {"name": "Sam Kim", "label": "Council Member, District 3", "organization_label": COUNCIL}
+PAT = {"name": "Pat Ng", "label": "Commissioner", "organization_name": PARKS}
+SAM = {"name": "Sam Kim", "label": "Council Member, District 3", "organization_name": COUNCIL}
 
 
 def posts(result: Result) -> set[tuple[str, str]]:
@@ -190,21 +190,21 @@ _CORE: list[Scenario] = [
              lambda r: names(r) == set(NAMES_7[1:]) and not r.roster.reviews),
     Scenario("A record names no organization", "That record waits for a person; the rest are used; nobody leaves",
              BASE + [event(EMPOWERED, "e0", WHOLE, 11, JANE, BOB, MIA),
-                     event(EMPOWERED, "e1", WHOLE, 12, JANE, MIA, {**SAM, "organization_label": None})],
+                     event(EMPOWERED, "e1", WHOLE, 12, JANE, MIA, {**SAM, "organization_name": None})],
              lambda r: names(r) == {"Jane Doe", "Bob Ray", "Mia Lee"} and any(x.set_aside for x in r.received)),
     Scenario("A publisher names the council differently", "Those records wait for a person; nobody is duplicated or removed",
              BASE + [event(EMPOWERED, "e0", WHOLE, 11, JANE, BOB, MIA),
-                     event(EMPOWERED, "e1", WHOLE, 12, JANE, MIA, {**BOB, "organization_label": "City Council"})],
+                     event(EMPOWERED, "e1", WHOLE, 12, JANE, MIA, {**BOB, "organization_name": "City Council"})],
              lambda r: names(r) == {"Jane Doe", "Bob Ray", "Mia Lee"} and any(x.set_aside for x in r.received)),
     Scenario("A publisher's roster leaves out a whole organization we have", "The parks board stays as it is",
              [scrape("s1", 10, JANE, BOB, MIA), event(SCRAPE, "s2", WHOLE, 10, PAT, subject=PARKS),
               event(EMPOWERED, "e1", WHOLE, 12, JANE, BOB, MIA)],
              lambda r: {p.name for p in r.roster.people.get(PARKS, {}).values()} == {"Pat Ng"}),
     Scenario("A publisher places the mayor in a different organization than we do", "Held as a new post for a user to decide",
-             BASE + [event(EMPOWERED, "e1", WHOLE, 12, {**MIA, "organization_label": MAYOR_OFFICE}, subject=MAYOR_OFFICE)],
+             BASE + [event(EMPOWERED, "e1", WHOLE, 12, {**MIA, "organization_name": MAYOR_OFFICE}, subject=MAYOR_OFFICE)],
              lambda r: any("new post" in x for x in r.roster.reviews) and "Mia Lee" in names(r)),
     Scenario("A record names no organization, but we already hold that person in that office", "Placed where we have them",
-             BASE + [event(EMPOWERED, "e1", CHANGES, 12, {**JANE, "organization_label": None, "email": "jane@city.gov"})],
+             BASE + [event(EMPOWERED, "e1", CHANGES, 12, {**JANE, "organization_name": None, "email": "jane@city.gov"})],
              lambda r: emails_of(r, "Jane Doe") == ("jane@city.gov",) and not any(x.set_aside for x in r.received)),
     Scenario("A second verified partner adds someone", "Both partners count; the new person is added",
              BASE + [event(EMPOWERED, "e1", WHOLE, 11, JANE, BOB, MIA), event(OTHER, "o1", CHANGES, 12, SAM),
@@ -243,7 +243,7 @@ _MORE_1: list[Scenario] = [
              lambda r: emails_of(r, "Jane Doe") == ("jane@city.gov",)),
 ]
 
-FAKES = [{"name": f"Fake Person {i}", "label": f"Council Member, District {i + 10}", "organization_label": COUNCIL}
+FAKES = [{"name": f"Fake Person {i}", "label": f"Council Member, District {i + 10}", "organization_name": COUNCIL}
          for i in range(1, 21)]
 
 

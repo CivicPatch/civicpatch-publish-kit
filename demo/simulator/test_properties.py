@@ -33,7 +33,7 @@ update = st.tuples(st.sampled_from(PUBLISHERS), st.sampled_from([WHOLE, CHANGES]
 
 
 def _send(number: int, publisher: str, kind: str, held: Held, time: int) -> Send:
-    records = [{"name": name, "label": label, "organization_label": COUNCIL} for name, label in held]
+    records = [{"name": name, "label": label, "organization_name": COUNCIL} for name, label in held]
     return event(publisher, f"u{number}", kind, time, *records)
 
 
@@ -184,7 +184,7 @@ def test_an_older_review_never_stays_beside_newer_ones_about_all_its_posts(updat
 @given(sequences, holdings, st.sampled_from([WHOLE, CHANGES]))
 def test_a_person_checked_update_beats_every_bot_update_and_is_never_held(updates: list[Drawn], held: Held, kind: str) -> None:
     steps = _steps(updates, [t + 1 for t in _times(len(updates))], approve=False)
-    records = [{"name": name, "label": label, "organization_label": COUNCIL} for name, label in held]
+    records = [{"name": name, "label": label, "organization_name": COUNCIL} for name, label in held]
     # Time 1 is older than every bot update here, and it still wins.
     checked = event(EMPOWERED, "h1", kind, 1, *records, agent={"type": "human", "id": "staff-42"})
     result = run(steps + [checked], POLICY, ADAPTERS_V1).roster

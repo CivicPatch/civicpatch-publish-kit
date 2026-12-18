@@ -14,13 +14,13 @@ export interface OrganizationRoster {
   subject: string;
   time: string;
   dataschema: typeof DATASCHEMA;
-  data: { organization_label: string; agent: Agent; records: UpdateRecord[] };
+  data: { organization_name: string; agent: Agent; records: UpdateRecord[] };
 }
 
 export interface RosterInput {
   source: string;
   subject: string;
-  organizationLabel: string;
+  organizationName: string;
   records: UpdateRecord[];
   agent: Agent;
   /** When the person last checked the page: now, when they build the update. */
@@ -33,7 +33,7 @@ export interface RosterInput {
  * one id.
  */
 export async function buildRoster(input: RosterInput): Promise<OrganizationRoster> {
-  const data = { organization_label: input.organizationLabel.trim(), agent: input.agent, records: input.records };
+  const data = { organization_name: input.organizationName.trim(), agent: input.agent, records: input.records };
   const time = input.time.toISOString();
   const content = JSON.stringify({ source: input.source, subject: input.subject, time, data });
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));

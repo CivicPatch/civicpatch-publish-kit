@@ -1,4 +1,4 @@
-"""The simulator's feeds page: each publisher's feed in `data/`, which files were read, and the last poll."""
+"""The simulator's feeds page: each feed added by URL, which files were read, and the last poll."""
 
 import html
 from dataclasses import dataclass
@@ -50,7 +50,7 @@ def render_feeds(feeds: list[FeedState], last_poll: list[Outcome] | None, messag
         "<meta name=viewport content='width=device-width, initial-scale=1'><title>Feeds: civicpatch simulator</title>"
         f"<script>{THEME_FIRST_PAINT}</script>{links}<style>{STYLE}</style></head><body><main class=sim>"
         "<h1>Publishers' feeds</h1>"
-        "<p>The sample feeds in <code>data/</code>, and any you add by URL. Poll now reads files not read before. "
+        "<p>Add a publisher's feed by URL. Poll now reads files not read before. "
         "Restart to start over.</p>"
         "<form method=post action=/feeds/add><label for=url>Add a feed by URL</label>"
         "<input id=url name=url type=url required placeholder='https://…/datapackage.json' size=60> "

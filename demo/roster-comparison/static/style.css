@@ -1,0 +1,79 @@
+/* civicpatch.org's light and dark tokens (civicpatch-tools civicpatch.org/src/frontend/css/tokens.css);
+   light --warning is its --badge-changed, the text-safe amber. */
+:root { color-scheme: light; --bg: #fafafa; --surface: #f0f0f0; --text: #383a42; --muted: #5f6068;
+  --border: #888991; --accent: #a8442d; --link: #1d4ed8; --warning: #7a5200; --stale: #dcae45; --tint: 14%; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #242933; --surface: #2e3440;
+  --text: #d8dee9; --muted: #aab2c4; --border: #6f7d98; --accent: #f0a48c; --link: #88b4f0; --warning: #ebcb8b;
+  --stale: #e9c46f; --tint: 22%; } }
+:root { --line: color-mix(in srgb, var(--text) 9%, var(--bg)); --bad: var(--warning);
+  --diffbg: color-mix(in srgb, var(--stale) var(--tint), var(--bg)); --sel: var(--surface); }
+body { font: 16px/1.65 "Public Sans", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text);
+  max-width: 100rem; margin: 1.5rem auto; padding: 0 clamp(.5rem, 2vw, 1.5rem); }
+a { color: var(--link); }
+h1 { font-size: 1.4rem; margin: 0 0 .3rem; }
+/* The page's two parts: the all-places overview (a card that opens) and the places, each under an h2. */
+h2 { font-size: 1.2rem; margin: 0; }
+.overview { margin: 1rem 0 2rem; border: 1px solid var(--border); border-top: 4px solid var(--accent); }
+.overview summary { padding: .5rem .8rem; background: var(--surface); cursor: pointer; }
+.overview summary h2 { display: inline; }
+.overview[open] summary { border-bottom: 1px solid var(--border); }
+.overview > .scroll { margin: .6rem .8rem 1rem; }
+h2.part { padding-bottom: .3rem; margin-bottom: 1rem; border-bottom: 2px solid var(--border); }
+.detail > h3 { font-size: 1.5rem; margin: 0 0 .3rem; }
+.layout { display: grid; grid-template-columns: clamp(11rem, 18vw, 16rem) minmax(0, 1fr); gap: clamp(.8rem, 2vw, 1.5rem);
+  align-items: start; }
+.places { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; border: 1px solid var(--line); }
+.places ul { list-style: none; margin: 0; padding: 0; }
+.places a { display: flex; justify-content: space-between; padding: .45rem .7rem; color: inherit;
+  text-decoration: none; border-bottom: 1px solid var(--line); }
+.places a:hover { background: var(--sel); }
+.places a[aria-current] { background: var(--sel); font-weight: 600; box-shadow: inset 4px 0 0 var(--accent); }
+.places a:focus-visible { outline: 2px solid; outline-offset: -2px; }
+.pct.low { color: var(--bad); } .detail > h3 .pct { font-size: .8em; font-weight: normal; margin-left: .5rem; }
+table { border-collapse: collapse; width: 100%; margin: .5rem 0 1rem; }
+th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+caption { text-align: left; font-weight: 600; padding: .3rem 0; }
+td.differs, td.missing { background: var(--diffbg); }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; list-style: none; padding: 0; margin: 0 0 .6rem; }
+.missing, .lack { color: var(--bad); }
+.untracked, .noroster, .note { color: var(--muted); }
+tr.org th, tr.org td { font-weight: normal; font-size: .9em; border-bottom-width: 2px; }
+.links a { margin-right: .6rem; text-decoration: none; } .site { font-size: .6em; font-weight: normal; }
+.swatch { display: inline-block; width: 1em; height: 1em; vertical-align: -.15em; background: var(--diffbg);
+  border: 1px solid var(--bad); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.jump ul { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; list-style: none; padding: 0; margin: .6rem 0; }
+/* Each section a card: a header band on the surface colour, its table inset below it. */
+.detail section { scroll-margin-top: 1rem; margin: 1.5rem 0; border: 1px solid var(--border);
+  border-top: 4px solid var(--accent); }
+h4 { font-size: 1.05rem; margin: 0; padding: .5rem .8rem; background: var(--surface);
+  border-bottom: 1px solid var(--border); }
+.detail section > .scroll, .detail section > p { margin: .6rem .8rem 1rem; }
+/* Tables keep a readable width and scroll sideways inside their card; the first column stays in view. */
+/* Shadows at an edge where more of the table is out of view (they scroll away with the content at the ends). */
+.scroll { overflow-x: auto; position: relative; /* keeps the hidden .sr labels inside the scroll area */
+  background: linear-gradient(to right, var(--bg) 30%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right / 2rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / .25), transparent) left / .8rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / .25), transparent) right / .8rem 100% no-repeat scroll; }
+.scroll:focus-visible { outline: 2px solid; outline-offset: 2px; }
+.scroll table { margin: 0; min-width: 34rem; }
+.scroll th:first-child { position: sticky; left: 0; background: var(--bg); }
+.scroll thead th:first-child, tr.org th { background: var(--bg); }
+td { overflow-wrap: anywhere; }
+td.extra { box-shadow: inset 3px 0 0 var(--accent); }
+.extra { color: var(--accent); font-weight: 600; }
+table.fields th[scope=rowgroup] { border-bottom: 2px solid var(--line); }
+
+/* One column below 48rem: the place list moves above the detail as a short scrolling list. */
+@media (max-width: 48rem) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .places { position: static; max-height: 14rem; }
+  .detail > h3 .site, .detail > h3 .pct { display: block; margin: .2rem 0 0; font-size: .9rem; }
+  .detail section > .scroll, .detail section > p { margin: .4rem .4rem .8rem; }
+  h4 { padding: .4rem .6rem; }
+  th, td { padding: .3rem .45rem; }
+}
+@media (max-width: 30rem) { body { font-size: 15px; } }
+.thumb { display: block; width: 3rem; height: 3rem; object-fit: cover; border-radius: 3px;
+  border: 1px solid var(--line); font-size: .75rem; }

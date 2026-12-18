@@ -1,0 +1,25 @@
+geoid	ocdid	name	why	creyton_people	civicpatch_people	people_differ	creyton_offices_untracked	creyton_ocdid_hyphenated
+0662602	ocd-jurisdiction/country:us/state:ca/place:rolling_hills/government	Rolling Hills	checked on jurisdictional	5	5	0	0	True
+0669000	ocd-jurisdiction/country:us/state:ca/place:santa_ana/government	Santa Ana	checked on jurisdictional	7	7	6	0	True
+0681554	ocd-jurisdiction/country:us/state:ca/place:vacaville/government	Vacaville	checked on jurisdictional	9	7	0	2	False
+0600884	ocd-jurisdiction/country:us/state:ca/place:alhambra/government	Alhambra	all agree, districts or wards	5	5	0	0	False
+0602000	ocd-jurisdiction/country:us/state:ca/place:anaheim/government	Anaheim	all agree, districts or wards	7	7	0	0	False
+0602364	ocd-jurisdiction/country:us/state:ca/place:apple_valley/government	Apple Valley	all agree, districts or wards	5	5	0	0	True
+0602868	ocd-jurisdiction/country:us/state:ca/place:arroyo_grande/government	Arroyo Grande	all agree, districts or wards	5	5	0	0	True
+0600296	ocd-jurisdiction/country:us/state:ca/place:adelanto/government	Adelanto	all agree, at-large	5	5	0	0	False
+0600394	ocd-jurisdiction/country:us/state:ca/place:agoura_hills/government	Agoura Hills	all agree, at-large	5	5	0	0	True
+0600674	ocd-jurisdiction/country:us/state:ca/place:albany/government	Albany	all agree, at-large	5	5	0	0	False
+0600947	ocd-jurisdiction/country:us/state:ca/place:aliso_viejo/government	Aliso Viejo	all agree, at-large	5	5	0	0	True
+0600562	ocd-jurisdiction/country:us/state:ca/place:alameda/government	Alameda	people differ (1-2)	5	7	2	0	False
+0602462	ocd-jurisdiction/country:us/state:ca/place:arcadia/government	Arcadia	people differ (1-2)	5	5	2	0	False
+0603204	ocd-jurisdiction/country:us/state:ca/place:auburn/government	Auburn	people differ (1-2)	4	5	1	0	False
+0606560	ocd-jurisdiction/country:us/state:ca/place:biggs/government	Biggs	people differ (1-2)	5	5	2	0	False
+0614190	ocd-jurisdiction/country:us/state:ca/place:cloverdale/government	Cloverdale	people differ (3+)	5	5	4	0	False
+0616532	ocd-jurisdiction/country:us/state:ca/place:costa_mesa/government	Costa Mesa	people differ (3+)	7	7	6	0	True
+0629000	ocd-jurisdiction/country:us/state:ca/place:garden_grove/government	Garden Grove	people differ (3+)	7	7	4	0	True
+0639496	ocd-jurisdiction/country:us/state:ca/place:lake_forest/government	Lake Forest	people differ (3+)	5	5	4	0	True
+0602252	ocd-jurisdiction/country:us/state:ca/place:antioch/government	Antioch	offices civicpatch doesn't track	7	5	0	2	False
+0603162	ocd-jurisdiction/country:us/state:ca/place:atwater/government	Atwater	offices civicpatch doesn't track	7	5	0	2	False
+0603666	ocd-jurisdiction/country:us/state:ca/place:baldwin_park/government	Baldwin Park	offices civicpatch doesn't track	7	5	0	2	True
+0607946	ocd-jurisdiction/country:us/state:ca/place:bradbury/government	Bradbury	ambiguous name match	5	7	2	0	False
+0608758	ocd-jurisdiction/country:us/state:ca/place:buellton/government	Buellton	ambiguous name match	5	7	2	0	False

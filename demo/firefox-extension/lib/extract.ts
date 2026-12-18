@@ -8,7 +8,7 @@ import type { Pick } from "./pick";
 
 /** The shape Claude must answer in: the format's record fields, minus `source_url`, which the page supplies. */
 export const Extraction = z.object({
-  organization_label: z.string().describe("The organization's name as the page writes it, e.g. Seattle City Council."),
+  organization_name: z.string().describe("The organization's name as the page writes it, e.g. Seattle City Council."),
   records: z.array(
     z.object({
       name: z.string(),
@@ -50,7 +50,7 @@ One record per person per office. Write everything the way the page writes it; n
 - image: the link to their photo; null if none.
 - start_date, end_date: when their current term started and ends, as YYYY-MM-DD, only if the page states the date; a year or month alone is not enough, so null.
 - other_names: other names the page says they go by; empty if none.
-- organization_label: the body they serve on, as the page names it, e.g. "Yakima City Council".
+- organization_name: the body they serve on, as the page names it, e.g. "Yakima City Council".
 
 List only people who hold office now. Leave out staff, clerks, candidates, former members, and people who are only mentioned.`;
 
