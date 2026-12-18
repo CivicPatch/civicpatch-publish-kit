@@ -200,21 +200,21 @@ def test_jurisdictional_bad_position_is_left_out_by_name():
 
 
 def test_jurisdictional_end_already_past_is_a_departure_and_one_to_come_a_terms_end():
-    def ends(end: str) -> tuple[str | None, str | None]:
-        when = jurisdictional.tenure_dates({"start_date": "2022", "end_date": end}, TODAY)
-        return when.left, when.term_end
+    def ends(end: str) -> tuple[str | None, str | None, list[str]]:
+        when = jurisdictional.tenure_dates({"start_date": "2022-01-03", "end_date": end}, TODAY)
+        return when.left and when.left.date().isoformat(), when.term_end, [str(r.from_value) for r in when.reviews]
 
     assert [ends(e) for e in ("2026-12-17", "2025", "2026-12-18", "2026", "2028-11", "")] == [
-        ("2026-12-17", None), ("2025", None), (None, "2026-12-18"), (None, "2026"), (None, "2028-11"), (None, None)]
+        ("2026-12-17", None, []), (None, None, ["2025"]), (None, "2026-12-18", []), (None, "2026", []), (None, "2028-11", []), (None, None, [])]
 
 
 def test_civicpatch_end_already_past_is_still_a_terms_end_because_civicpatch_lists_them_now():
     [roster] = civicpatch.rosters([{**CIVICPATCH_ROW, "start_date": "2020-11", "end_date": "2024-11"}], {PLACE})[PLACE]
     [membership] = roster.memberships
-    assert (membership.partial_valid_from, membership.partial_valid_to, membership.partial_term_end_date) == ("2020-11", None, "2024-11")
+    assert (membership.partial_term_start_date, membership.valid_to, membership.partial_term_end_date) == ("2020-11", None, "2024-11")
 
 
 def test_a_date_that_is_not_one_is_refused_by_name_and_the_row_kept():
     [roster] = civicpatch.rosters([{**CIVICPATCH_ROW, "start_date": "soon", "end_date": "2028"}], {PLACE})[PLACE]
-    assert (roster.memberships[0].partial_valid_from, roster.memberships[0].partial_term_end_date) == (None, "2028")
-    assert left_out(roster) == ["Ana Silva: partial_valid_from 'soon', not usable"]
+    assert (roster.memberships[0].partial_term_start_date, roster.memberships[0].partial_term_end_date) == (None, "2028")
+    assert left_out(roster) == ["Ana Silva: partial_term_start_date 'soon', not usable"]

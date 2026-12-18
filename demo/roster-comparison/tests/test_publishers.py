@@ -72,7 +72,7 @@ def civicpatch_parquet(folder: Path) -> str:
 def test_civicpatch_parquet_becomes_a_file_and_reruns_the_same(tmp_path: Path):
     memberships, places = civicpatch.load(civicpatch_parquet(tmp_path))
     found = civicpatch.rosters(memberships, {PLACE})
-    assert sorted((o.person.name, label_of(h), contacts(o), h.membership.partial_valid_from, h.membership.partial_term_end_date)
+    assert sorted((o.person.name, label_of(h), contacts(o), h.membership.partial_term_start_date, h.membership.partial_term_end_date)
                   for o in listed(found) for h in o.held) == [
         ("Ana Silva", "Mayor", ["ana@x.gov", "555-0100"], "2022-12-01", None),
         ("Bo Li", "Council Member, District 3", [], "2024-12-01", "2028-12-01")]
@@ -165,7 +165,7 @@ def test_creyton_workbook_becomes_a_file_and_reruns_the_same(tmp_path: Path):
 
 def test_creyton_dates_are_kept_as_written_and_a_current_terms_end_is_no_departure(tmp_path: Path):
     bo = next(m for m in creyton_council(tmp_path).memberships if m.label == "Council Member, District 3")
-    assert (bo.partial_valid_from, bo.partial_valid_to, bo.partial_term_end_date) == ("2024", None, "2028-12")
+    assert (bo.partial_term_start_date, bo.partial_term_end_date, bo.valid_from, bo.valid_to) == ("2024", "2028-12", None, None)
 
 
 def creyton_council(tmp_path: Path) -> rosters.Roster:

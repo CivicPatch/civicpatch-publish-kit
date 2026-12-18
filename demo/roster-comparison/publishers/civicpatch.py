@@ -107,7 +107,7 @@ def post(ocdid: str, row: Row) -> Post:
 
 def membership(row: Row, organization: Organization) -> Membership:
     # Constraint: a membership here is one civicpatch hasn't closed, so even an end_date already past is a term's end.
-    when = dates(text(row["start_date"]), term_end=text(row["end_date"]))
+    when = dates(term_start=text(row["start_date"]), term_end=text(row["end_date"]))
     sources = {url: web_url(url) for url in texts(row["source_urls"])}
     return Membership(
         person_id=person_id("civicpatch", text(row["person_id"])),
@@ -115,7 +115,7 @@ def membership(row: Row, organization: Organization) -> Membership:
         post_id=post_id(organization, post_label(row)),
         role=text(row["role"]) or None,
         label=text(row["label"]) or None,
-        partial_valid_from=when.start,
+        partial_term_start_date=when.term_start,
         partial_term_end_date=when.term_end,
         sourcing=sourcing("civicpatch", "label", pages(*sources.values())),
         reviews=[*when.reviews, *(r for url, kept in sources.items() for r in refused("sourcing", url, kept))],

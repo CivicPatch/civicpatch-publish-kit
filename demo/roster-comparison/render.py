@@ -10,9 +10,8 @@ from urllib.parse import urlsplit
 
 from compare import source_urls
 from model import Cell, Field, FieldRow, Held, PersonRow, PlaceComparison, Problem, Publisher, Unfetched, Vacancy, Value
-from officials import HIGH, confidence_of
 from publishers.about import About
-from schema_table import ROW_OF, Filled, Key, rows
+from schema_table import MODELS, Filled, Key, Origin, grouped
 
 Html = str
 
@@ -65,10 +64,8 @@ def cell_links(held: Held, sources: dict[str, int]) -> list[Html]:
 
 
 def notes(held: Held, org: str) -> list[str]:
-    confidence = confidence_of(held)
     return [note for note in (
         "leadership post" if held.post and held.post.concurrent else "",
-        f"confidence: {confidence}" if confidence and confidence != HIGH else "",
         held.organization.name if held.organization.name != org else "") if note]
 
 
@@ -105,9 +102,9 @@ def head_row(publishers: tuple[Publisher, ...], pages: PlacePages) -> Html:
 
 def person_rows(r: PersonRow, cmp: PlaceComparison) -> Html:
     orgs = [cmp.orgs[p] for p in cmp.publishers]
-    found = [("title", "".join(td(c, org, cmp.sources) for c, org in zip(line, orgs))) for line in r.lines]
+    found = [("title (derived)", "".join(td(c, org, cmp.sources) for c, org in zip(line, orgs))) for line in r.lines]
     if district := r.district:
-        found.append(("district", "".join(field_cell(district, i) for i in range(len(orgs)))))
+        found.append(("district (derived)", "".join(field_cell(district, i) for i in range(len(orgs)))))
     name = f'<th scope="rowgroup" rowspan="{len(found)}">{escape(r.name)}</th>'
     return "".join(f'<tr>{name if i == 0 else ""}<th scope="row" class="note">{what}</th>{cells}</tr>'
                    for i, (what, cells) in enumerate(found))
@@ -143,45 +140,64 @@ def share(key: Key, o: Overview) -> Html:
         return NO_DATA
     shown = f"{round(100 * n / total) or '&lt;1'}%" if n else NOT_OFFERED
     never = o.unfetched
-    if never and never.people and key in {ROW_OF[f] for f in never.fields}:
+    if never and never.people and ".".join(key) in never.fields:
         return f'{shown} <small class="note">{len(never.people)} not fetched</small>'
     return shown
 
 
+GROUPS: dict[Origin, str] = {
+    "all": "Every publisher fills it", "some": "Only some publishers fill it",
+    "ours": "Added by us, not in civic_schemas", "publisher": "Only a publisher has it, kept in metadata"}
+
+
+def field_name(name: str) -> Html:
+    return escape(name).replace(".", ".<wbr>").replace("_", "_<wbr>")
+
+
 def schema_table(caption: str, by_publisher: dict[Publisher, Overview]) -> Html:
-    extra_at: dict[Key, Field] = {key: field for field, key in ROW_OF.items()}
+    overviews = list(by_publisher.values())
+    groups = grouped([o.filled for o in overviews])
+    yes, no = f'<td>✓{sr(" in civic_schemas")}</td>', f'<td>{dash("untracked", "not in civic_schemas")}</td>'
 
     def cell(key: Key, o: Overview) -> Html:
-        shown, field = share(key, o), extra_at.get(key)
-        return f'<td class="{"lack" if NOT_OFFERED in shown else ""}">{shown}{plus(o.extra.get(field, 0)) if field else ""}</td>'
+        shown, extra = share(key, o), {str(field): n for field, n in o.extra.items()}
+        return f'<td class="{"lack" if NOT_OFFERED in shown else ""}">{shown}{plus(extra.get(".".join(key), 0))}</td>'
 
-    def group(record: str) -> Html:
-        counts = "".join(f"<td>{o.filled.records.get(record, 0)}{plus(o.extra_people) if record == 'Person' else ''}</td>"
-                         for o in by_publisher.values())
-        return f'<tr class="group"><th scope="row">{record}</th>{counts}</tr>'
+    def group(title: str) -> Html:
+        return f'<tr class="group"><th scope="colgroup" colspan="{len(overviews) + 2}">{escape(title)}</th></tr>'
 
-    found, body = rows({p: o.filled for p, o in by_publisher.items()}), ""
-    for record in dict.fromkeys(key[0] for key in found):
-        body += group(record) + "".join(
-            f'<tr><th scope="row">{escape(key[1])}</th>{"".join(cell(key, o) for o in by_publisher.values())}</tr>'
-            for key in found if key[0] == record)
+    def counts(record: str) -> Html:
+        cells = "".join(f"<td>{o.filled.records.get(record, 0)}{plus(o.extra_people) if record == 'Person' else ''}</td>"
+                        for o in overviews)
+        return f'<tr><th scope="row">{record}</th>{cells}{yes}</tr>'
+
+    body = group("Records in each file") + "".join(map(counts, MODELS))
+    for origin, title in GROUPS.items():
+        if groups[origin]:
+            body += group(title) + "".join(
+                f'<tr><th scope="row">{field_name(".".join(key))}</th>{"".join(cell(key, o) for o in overviews)}'
+                f'{yes if origin in ("all", "some") else no}</tr>' for key in groups[origin])
     ways = "".join("<td>" + ("<br>".join(f"{mark(way)} {n}" for way, n in o.collected.items()) or NO_DATA) + "</td>"
-                   for o in by_publisher.values())
-    head = "".join(f'<th scope="col">{escape(p)}</th>' for p in by_publisher)
+                   for o in overviews)
+    body += (group("How sources were gathered (we assume AI for now)")
+             + f'<tr><th scope="row">{field_name("Source.source_type")}</th>{ways}{yes}</tr>')
+    head = "".join(f'<th scope="col">{escape(p)}</th>' for p in (*by_publisher, "civic_schemas"))
+    unused = "".join(f"<li>{escape('.'.join(key))}</li>" for key in groups["schema"])
     return scroll(caption, f'<table><caption class="sr">{escape(caption)}</caption>'
-                  f'<thead><tr><th scope="col">Field</th>{head}</tr></thead><tbody>{body}'
-                  f'<tr><th scope="row">how sources were gathered (we assume AI for now)</th>{ways}</tr></tbody></table>')
+                  f'<thead><tr><th scope="col">Field</th>{head}</tr></thead><tbody>{body}</tbody></table>') + (
+        f'<details class="unused"><summary>Only in civic_schemas: {len(groups["schema"])} fields no publisher fills'
+        f"</summary><ul>{unused}</ul></details>")
 
 
 def shown_value(field: str, value: Value) -> Html:
-    if field == "image":
+    if field == "Person.image":
         # Loaded straight from the publisher, lazily and without a referrer; the alt text shows if it fails.
         return a(value.url, f'<img class="thumb" src="{escape(value.url)}" alt="image" loading="lazy" '
                             'referrerpolicy="no-referrer">')
-    if field == "link":
+    if field == "Person.links":
         return a(value.url, escape(urlsplit(value.url).netloc or value.url)) or escape(value.text)
     shown = a(value.url, escape(value.text)) or escape(value.text)
-    if field in ("sources", "checked by"):
+    if field.endswith((".sourcing", ".reviews")):
         shown += f" {mark(value.collected)}"
     return shown + (f' <small class="note">{escape(value.note)}</small>' if value.note else "")
 
@@ -202,7 +218,7 @@ def all_fields(caption: str, listed: list[PersonRow], publishers: tuple[Publishe
     """Each person's fields side by side: one row per field any publisher fills."""
     body = "".join(
         "".join(f'<tr>{f"""<th scope="rowgroup" rowspan="{len(r.fields)}">{escape(r.name)}</th>""" if j == 0 else ""}'
-                f'<th scope="row" class="note">{escape(fr.name)}</th>'
+                f'<th scope="row" class="note">{field_name(fr.name)}</th>'
                 + "".join(field_cell(fr, i) for i in range(len(publishers))) + "</tr>"
                 for j, fr in enumerate(r.fields))
         for r in listed if r.fields)
@@ -271,6 +287,7 @@ def nav_item(cmp: PlaceComparison) -> Html:
 LEGEND = ('<ul class="legend note"><li><span class="swatch"></span> differs</li>'
           '<li><span class="lack">—</span> never offered</li><li><span class="untracked">—</span> left blank for this person</li>'
           '<li><span class="noroster">—</span> no data</li><li>not fetched: we never asked that source for it</li>'
+          '<li>derived: worked out from the label and post, not a field of its own</li>'
           '<li>n/a publisher never uses this title anywhere in the state</li>'
           '<li><small class="extra">+n</small> only this publisher has them</li>'
           f'<li>{mark("human_researched")} {mark("ai_generated")} {mark("programmatically_generated")} {mark("unknown")} '
@@ -279,14 +296,17 @@ LEGEND = ('<ul class="legend note"><li><span class="swatch"></span> differs</li>
           "lists isn't a difference</li></ul>")
 
 
-def credits(by_publisher: dict[Publisher, About]) -> Html:
-    def line(c: About) -> Html:
+def credits(by_publisher: dict[Publisher, About], downloads: dict[Publisher, list[str]]) -> Html:
+    def line(publisher: Publisher, c: About) -> Html:
         site = a(c.homepage, escape(c.homepage)) or escape(c.homepage)
         terms = (f"made available under the {a(c.license_url, escape(c.license_name)) or escape(c.license_name)}"
                  if c.license_name else "license not stated")
-        return f"<li>Contains information from {escape(c.title)} ({site}), {terms}.</li>"
+        files = ", ".join(f'<a href="{escape(path)}" download>{escape(path.rsplit("/", 1)[-1])}</a>'
+                          for path in downloads.get(publisher, []))
+        return (f"<li>Contains information from {escape(c.title)} ({site}), {terms}."
+                f'{f" Download its records (JSON Lines): {files}" if files else ""}</li>')
 
-    return f'<footer class="note"><h2>Sources</h2><ul>{"".join(line(c) for c in by_publisher.values())}</ul></footer>'
+    return f'<footer class="note"><h2>Sources</h2><ul>{"".join(line(p, c) for p, c in by_publisher.items())}</ul></footer>'
 
 
 def left_out_table(problems: list[Problem] | None) -> Html:
@@ -302,7 +322,8 @@ def left_out_table(problems: list[Problem] | None) -> Html:
 
 
 def page(comparisons: list[PlaceComparison], overviews: dict[Publisher, Overview], links: Links,
-         sources: dict[Publisher, About], problems: list[Problem] | None, css: str, js: str) -> Html:
+         sources: dict[Publisher, About], problems: list[Problem] | None, css: str, js: str,
+         downloads: dict[Publisher, list[str]]) -> Html:
     """One self-contained file: the style and script are inlined, so the page is the only thing committed."""
     ordered = sorted(comparisons, key=lambda c: -1 if c.match is None else c.match)  # worst first
     caption = "Fields each publisher fills, all places"
@@ -321,7 +342,7 @@ def page(comparisons: list[PlaceComparison], overviews: dict[Publisher, Overview
 <h2 class="part">Left out ({len(problems or [])})</h2>
 {left_out_table(problems)}
 </main>
-{credits(sources)}
+{credits(sources, downloads)}
 <script>{js}</script>
 </body></html>
 """

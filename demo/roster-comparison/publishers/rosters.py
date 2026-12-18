@@ -10,7 +10,7 @@ from civic_schemas.person import Person
 from civic_schemas.post import Post
 from civic_schemas.shared.base import CivicModel
 from civic_schemas.shared.contact import ContactDetail, Link
-from civic_schemas.shared.dates import PartialDate, fuzzy_precedes
+from civic_schemas.shared.dates import PartialDate
 from civic_schemas.shared.identifiers import Identifier, Identifiers
 from civic_schemas.shared.metadata import Metadata
 from civic_schemas.shared.review import Review, ReviewKind
@@ -182,18 +182,20 @@ def date_text(text: str) -> str | None:
 
 @dataclass(frozen=True)
 class Dates:
-    start: str | None = None
-    left: str | None = None
+    start: datetime | None = None
+    left: datetime | None = None
+    term_start: str | None = None
     term_end: str | None = None
     reviews: list[Review] = field(default_factory=list[Review])
 
 
-def dates(start: str, left: str = "", term_end: str = "") -> Dates:
-    began, gone, ends = date_text(start), date_text(left), date_text(term_end)
-    reviews = refused("partial_valid_from", start, began) + refused("partial_valid_to", left, gone) + refused("partial_term_end_date", term_end, ends)
-    if began and gone and fuzzy_precedes(gone, began):
-        return Dates(began, None, ends, reviews + refused("partial_valid_to", left, None, "before_start"))
-    return Dates(began, gone, ends, reviews)
+def dates(start: str = "", left: str = "", term_start: str = "", term_end: str = "") -> Dates:
+    began, gone, term_began, ends = full_date(start), full_date(left), date_text(term_start), date_text(term_end)
+    reviews = [*refused("valid_from", start, began), *refused("valid_to", left, gone),
+               *refused("partial_term_start_date", term_start, term_began), *refused("partial_term_end_date", term_end, ends)]
+    if began and gone and gone < began:
+        gone, reviews = None, [*reviews, *refused("valid_to", left, None, "before_start")]
+    return Dates(began, gone, term_began, ends, reviews)
 
 
 def metadata(**values: str | list[str]) -> Metadata | None:

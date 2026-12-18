@@ -280,8 +280,8 @@ def membership(position: Json, organization: Organization, today: str) -> Member
         organization_id=organization.id,
         post_id=post_id(organization, label),
         label=label,
-        partial_valid_from=when.start,
-        partial_valid_to=when.left,
+        valid_from=when.start,
+        valid_to=when.left,
         partial_term_end_date=when.term_end,
         accurate_asof=full_date(text(tenure.get("verified_on"))),
         identifiers=own_ids("tenure", tenure),
@@ -350,7 +350,7 @@ def rosters(cache: dict[str, Cached], today: str) -> RostersByJurisdiction:
 
 def unfetched(cache: dict[str, Cached]) -> Unfetched:
     """Contract: who we never asked for what only a person's own record has: not the same as their having none."""
-    return Unfetched(frozenset({"email", "link", "image"}), frozenset(
+    return Unfetched(frozenset({"Person.contact_details: email", "Person.links", "Person.image"}), frozenset(
         person_id("jurisdictional", holder) for cached in cache.values() for holder in holders(cached.positions)
         if holder not in cached.people))
 

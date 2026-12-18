@@ -19,7 +19,7 @@ def council(*names: str, name: str = "City Council", place: str = PLACE, start: 
     people = tuple(Person(id=person_id("x", n), name=n) for n in names)
     return Roster(organization=organization, people=people, memberships=tuple(
         Membership(person_id=person_id("x", n), organization_id=organization.id, post_id=post_id(organization, "Member"),
-                   label="Member", partial_valid_from=start) for n in names))
+                   label="Member", partial_term_start_date=start) for n in names))
 
 
 def reading(*rosters: Roster, bad: tuple[BadRow, ...] = (), answered: tuple[str, ...] = (PLACE, OTHER)) -> Reading:

@@ -1,24 +1,26 @@
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
+from civic_schemas.organization import Organization
+from civic_schemas.person import Person
+from civic_schemas.post import Post
 from civic_schemas.shared.base import CivicModel
 from civic_schemas.shared.contact import ContactDetail
 from civic_schemas.shared.source import Source, SourceType
 from pydantic import BaseModel, RootModel
 
-from model import Field, Publisher
+from publishers.membership import Membership
 from publishers.rosters import Roster
 
 PLUMBING = frozenset({"id", "jurisdiction_id", "person_id", "organization_id", "post_id", "organization_classification"})
-RECORDS = ("Organization", "Post", "Person", "Membership", "Source")
+CONTAINERS = frozenset({"posts", "sourcing", "reviews", "metadata", "source_type"})
+MODELS: dict[str, type[CivicModel]] = {
+    "Organization": Organization, "Post": Post, "Person": Person, "Membership": Membership, "Source": Source}
 
 Key = tuple[str, str]
-ROW_OF: dict[Field, Key] = {
-    "email": ("Person", "contact_details: email"), "phone": ("Person", "contact_details: voice"),
-    "link": ("Person", "links"), "image": ("Person", "image"), "start": ("Membership", "partial_valid_from"),
-    "term end": ("Membership", "partial_term_end_date"), "left": ("Membership", "partial_valid_to")}
+Origin = Literal["all", "some", "ours", "publisher", "schema"]
 
 
 @dataclass(frozen=True)
@@ -47,9 +49,9 @@ def _names(name: str, value: object) -> Iterator[str]:
 def _filled(record: CivicModel) -> Iterator[str]:
     for name, declared in type(record).model_fields.items():
         value = getattr(record, name)
-        if name in PLUMBING or name in ("posts", "sourcing", "reviews"):
+        if name in PLUMBING | CONTAINERS - {"metadata"}:
             continue
-        if _says_something(value, declared.default) and not (name == "source_type" and value == "unknown"):
+        if _says_something(value, declared.default):
             yield from _names(name, value)
 
 
@@ -69,9 +71,34 @@ def filled(rosters: list[Roster]) -> Filled:
     return Filled(records, fields)
 
 
-def rows(by_publisher: dict[Publisher, Filled], always: Iterable[Key] = ()) -> list[Key]:
-    found = {key for mine in by_publisher.values() for key in mine.fields} | set(always)
-    return sorted(found, key=lambda key: (RECORDS.index(key[0]), key[1]))
+def _theirs(model: type[CivicModel]) -> type[CivicModel]:
+    return next(m for m in model.__mro__ if issubclass(m, CivicModel) and m.__module__.startswith("civic_schemas"))
+
+
+def _declared(model: type[CivicModel]) -> set[str]:
+    return set(model.model_fields) - PLUMBING - CONTAINERS
+
+
+def ours() -> set[Key]:
+    return {(kind, name) for kind, model in MODELS.items() for name in _declared(model) - _declared(_theirs(model))}
+
+
+def _origin(key: Key, publishers: list[Filled]) -> Origin:
+    if key[1].startswith("metadata: "):
+        return "publisher"
+    if key in ours():
+        return "ours"
+    return "all" if all(key in mine.fields for mine in publishers) else "some"
+
+
+def grouped(publishers: list[Filled]) -> dict[Origin, list[Key]]:
+    found = {key for mine in publishers for key in mine.fields} | ours()
+    named = {(kind, name.partition(":")[0]) for kind, name in found}
+    unused = {(kind, name) for kind, model in MODELS.items() for name in _declared(model)} - named
+    out: dict[Origin, list[Key]] = {"all": [], "some": [], "ours": [], "publisher": [], "schema": []}
+    for key in sorted(found | unused, key=lambda key: (list(MODELS).index(key[0]), key[1])):
+        out["schema" if key in unused else _origin(key, publishers)].append(key)
+    return out
 
 
 def collected(rosters: list[Roster]) -> dict[str, int]:

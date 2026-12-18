@@ -38,7 +38,7 @@ from model import (
     Unfetched,
     Value,
 )
-from officials import HIGH, at_large, district_of, districts, officials, title_of, vacancies, values
+from officials import at_large, district_of, districts, officials, title_of, vacancies, values
 from publishers.rosters import Roster
 
 Group = dict[Publisher, Official]
@@ -114,7 +114,7 @@ def cell(pub: Publisher, pairing: Pairing, group: Group, covered: bool, tracked:
 
 
 def same_value(field: str, value: Value) -> str:
-    if field == "phone":
+    if field == "Person.contact_details: voice":
         return "".join(ch for ch in value.text if ch.isdigit())
     return normal(value.text) if field == "district" else value.text.strip().lower()
 
@@ -162,11 +162,6 @@ def date_rows(group: Group, pairings: list[Pairing], publishers: tuple[Publisher
             for pairing in pairings for field in DATE_FIELDS]
 
 
-def shown(field: Field, official: Official) -> tuple[Value, ...]:
-    found = values(field, official.person, official.held)
-    return tuple(v for v in found if v.text != HIGH) if field == "confidence" else found
-
-
 def district_row(group: Group, publishers: tuple[Publisher, ...]) -> FieldRow | None:
     named = {pub: districts(official) for pub, official in group.items()}
     if not any(named.values()):
@@ -192,7 +187,7 @@ def person_row(group: Group, covered: dict[Publisher, bool], across: Statewide) 
         for pairing in pairings)
 
     def rows(names: tuple[Field, ...]) -> list[FieldRow]:
-        return [mark_unasked(field_row(f, f, frozenset(group), {pub: shown(f, o) for pub, o in group.items()}, publishers,
+        return [mark_unasked(field_row(f, f, frozenset(group), {pub: values(f, o.person, o.held) for pub, o in group.items()}, publishers,
                                        across), unasked(f, group, across), publishers) for f in names]
 
     district = district_row(group, publishers)

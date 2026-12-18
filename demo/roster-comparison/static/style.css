@@ -17,7 +17,7 @@ h2 { font-size: 1.2rem; margin: 0; }
 .overview summary { padding: .5rem .8rem; background: var(--surface); cursor: pointer; }
 .overview summary h2 { display: inline; }
 .overview[open] summary { border-bottom: 1px solid var(--border); }
-.overview > .scroll { margin: .6rem .8rem 1rem; }
+.overview > .scroll, .overview > .unused { margin: .6rem .8rem 1rem; }
 h2.part { padding-bottom: .3rem; margin-bottom: 1rem; border-bottom: 2px solid var(--border); }
 .detail > h3 { font-size: 1.5rem; margin: 0 0 .3rem; }
 .layout { display: grid; grid-template-columns: clamp(11rem, 18vw, 16rem) minmax(0, 1fr); gap: clamp(.8rem, 2vw, 1.5rem);
@@ -67,6 +67,7 @@ td { overflow-wrap: anywhere; }
 .mark { display: inline-block; padding: 0 .35rem; border: 1px solid var(--border); border-radius: 3px; font-size: .75rem;
   line-height: 1.4; color: var(--text); white-space: nowrap; }
 .mark.unstated { border-style: dashed; color: var(--muted); }
+.unused ul { columns: 16rem; padding-left: 1.2rem; }
 tr.group th, tr.group td { background: var(--surface); font-weight: 600; }
 td.extra { box-shadow: inset 3px 0 0 var(--accent); }
 .extra { color: var(--accent); font-weight: 600; }
@@ -80,6 +81,7 @@ table.fields th[scope=rowgroup], table.people th[scope=rowgroup] { border-bottom
   .detail section > .scroll, .detail section > p { margin: .4rem .4rem .8rem; }
   h4 { padding: .4rem .6rem; }
   th, td { padding: .3rem .45rem; }
+  .overview tr:not(.group) > th:first-child { width: 8.5rem; min-width: 8.5rem; max-width: 8.5rem; overflow-wrap: anywhere; }
 }
 @media (max-width: 30rem) { body { font-size: 15px; } }
 .thumb { display: block; width: 3rem; height: 3rem; object-fit: cover; border-radius: 3px;
