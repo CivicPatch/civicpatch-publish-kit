@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+# Raw publisher data, the feeds and their contacts (feeds.toml) stay local; page/ is the one output committed.
+inputs/
+feeds/
+feeds-old-*/
+feeds.toml

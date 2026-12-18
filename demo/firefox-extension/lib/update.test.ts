@@ -6,7 +6,7 @@ import { checkUpdate } from "./validate";
 const input: RosterInput = {
   source: "https://example.org",
   subject: "ocd-jurisdiction/country:us/state:wa/place:yakima/government",
-  organizationLabel: "Yakima City Council",
+  organizationName: "Yakima City Council",
   records: [{ name: "Patricia Byers", label: "Mayor", source_url: "https://www.yakimawa.gov/council/", end_date: "2027-12-31" }],
   agent: { type: "bot", model: "claude-opus-5-5" },
   time: new Date("2026-12-06T20:00:00Z"),
@@ -21,7 +21,7 @@ describe("buildRoster", () => {
     const a = await buildRoster(input);
     const again = await buildRoster(input);
     const later = await buildRoster({ ...input, time: new Date("2026-12-07T08:00:00Z") });
-    const c = await buildRoster({ ...input, organizationLabel: "Yakima City Council " , records: [] });
+    const c = await buildRoster({ ...input, organizationName: "Yakima City Council " , records: [] });
     expect(again.id).toBe(a.id);
     expect(later.id).not.toBe(a.id);
     expect(c.id).not.toBe(a.id);

@@ -114,13 +114,13 @@ ORGANIZATION_NAMES = {COUNCIL: COUNCIL_NAME, MAYOR_OFFICE: "Office of the Mayor"
 
 def _record(value: object, subject: str) -> object:
     item = as_object(value)
-    if item is None or "organization_label" not in item:
+    if item is None or "organization_name" not in item:
         return value
-    label = item["organization_label"]
+    label = item["organization_name"]
     # The simulation's subject is the organization; a record left naming the council belongs to it.
     if label == COUNCIL and subject != COUNCIL:
         label = subject
-    return {**item, "organization_label": ORGANIZATION_NAMES.get(str(label), label)}
+    return {**item, "organization_name": ORGANIZATION_NAMES.get(str(label), label)}
 
 
 def _event(step: Send) -> dict[str, object]:

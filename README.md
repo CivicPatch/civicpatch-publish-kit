@@ -9,12 +9,11 @@ civicpatch or writing them as a feed.
 | `sdks/python/` | The Python SDK, its own uv project |
 | `sdks/node/` | The Node SDK (not started) |
 | `demo/firefox-extension/` | The browser extension that turns a council page into an update (WXT, TypeScript; in progress) |
-| `data/` | The demo's sample feeds, one folder per publisher; real publishers' feeds live in `open-data-<state>` repos |
-| `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of the feeds in `data/` |
+| `demo/simulator/` | A model of the update rules, the working document that explains them, and a local poll of feeds added by URL |
 | `demo/site/` | The demo site: for now the working document, built from `demo/simulator/` |
 
-Each SDK and demo is its own project with its own `mise.toml`, listed in the root's `config_roots`; its
-every command a person runs is a plain task in the root `mise.toml` (`mise run <name>`; `mise tasks` lists them). Each SDK gets its own publish workflow.
+Each SDK and demo is its own project with its own `mise.toml`. Every command a person runs is a plain task in the
+root `mise.toml` (`mise run <name>`; `mise tasks` lists them). Each SDK gets its own publish workflow.
 
 ## Development
 
@@ -48,10 +47,10 @@ needs a civicpatch-tools checkout beside this repo for civicpatch.org's CSS and 
    until Ctrl-C, on 127.0.0.1. To listen elsewhere, such as your Tailscale address, set `DEMO_HOST` for one run
    (`DEMO_HOST=<ip> mise run demo`) or for good in `demo/simulator/mise.local.toml`, which git ignores:
    `[env]` then `DEMO_HOST = "{{exec(command='tailscale ip -4')}}"`, and `mise trust` it.
-   The simulator's `/feeds` page shows the sample feeds in `data/`, and any added by URL; **Poll now** reads the
-   files not read yet, as civicpatch's daily poll will. State is in memory, so a restart resets it. It
-   worked if both pages load, and after Poll now `curl -s http://<that address>:8766/roster` no longer
-   lists Bob Ray (Creyton's feed drops him).
+   On the simulator's `/feeds` page, add a feed by the address of its `datapackage.json` (e.g. one uploaded to
+   the upload server); **Poll now** reads the files not read yet, as civicpatch's daily poll will. State is in
+   memory, so a restart resets it. It worked if both pages load, and after Poll now the feed's rows say
+   "accepted".
 2. Commit `demo/site/` after changing the simulator or `copy/*.md`; `mise run demo` rebuilds it, and so does
    `mise run site` alone.
 
@@ -108,10 +107,11 @@ worked if no test fails.
 ## Publishing the demo site
 
 `demo/site/` is published to GitHub Pages by the Publish site workflow on each push to `main` that
-changes it.
+changes it, with the roster comparison's page at `/roster-comparison/`. That page is built locally, not in CI
+(`demo/roster-comparison/README.md`); commit `demo/roster-comparison/page/index.html` after a rebuild to publish it.
 
 One-time setup:
 
 1. On GitHub, under Settings, Pages, set Source to "GitHub Actions".
 2. Run the workflow once: `gh workflow run publish-site.yml`. It worked if the run is green and the
-   URL it shows on the deploy job serves the site.
+   URL it shows on the deploy job serves the site, and that URL plus `roster-comparison/` shows the places list.

@@ -1,5 +1,5 @@
-"""A local playground: the working document at /, and the hosted publishers' feeds in data/ at /feeds, with a
-Poll now button that reads them the way civicpatch's daily poll will.
+"""A local playground: the working document at /, and at /feeds the publishers' feeds added by URL, with a Poll now
+button that reads them the way civicpatch's daily poll will.
 
 State lives in memory, starting from the scrape's roster of Jane, Bob and Mia; restart to reset.
 """
@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from adapters import ADAPTERS_V1, day_of, empowered_v1
 from engine import run, with_verified
-from feeds import Listing, feed_name, feed_url_problem, file_url, lines, listed_files, safe_path, unread
+from feeds import Listing, feed_name, feed_url_problem, file_url, lines, listed_files, unread
 from feeds_page import FeedState, Outcome, render_feeds
 from model import RawUpdate, Received, fold, receive
 from page import FRONTEND
@@ -23,12 +23,8 @@ from scenarios import BASE
 from scenarios import POLICY as SCENARIO_POLICY
 from working_document import render_document
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-# Each folder in data/ is a hosted publisher, named by its folder: the simulator trusts them all, as the
-# state repos' folder check (extension plan, step 10) would vouch for who wrote each one.
-PUBLISHERS = sorted(p.name for p in DATA.iterdir() if (p / "datapackage.json").is_file()) if DATA.is_dir() else []
-policy = with_verified(SCENARIO_POLICY, *PUBLISHERS)
-adapters = {**ADAPTERS_V1, **{publisher: empowered_v1 for publisher in PUBLISHERS}}
+policy = SCENARIO_POLICY
+adapters = dict(ADAPTERS_V1)
 
 received: list[Received] = list(run(BASE, policy, ADAPTERS_V1).received)
 read_files: dict[str, frozenset[str]] = {}
@@ -55,7 +51,7 @@ def fetch(url: str) -> str:
 
 
 def trust(publishers: Iterable[str]) -> None:
-    """The simulator trusts every feed it is given: the sample folders, and URLs the person adds themselves."""
+    """The simulator trusts every feed it is given: the URLs the person adds themselves."""
     global policy, adapters
     policy = with_verified(policy, *publishers)
     adapters = {**adapters, **{publisher: empowered_v1 for publisher in publishers}}
@@ -75,22 +71,12 @@ def add_url_feed(url: str) -> str:
     if listing.problem is not None:
         return f"Not added: {listing.problem}."
     publisher = feed_name(text, urlsplit(url).netloc)
-    if publisher in PUBLISHERS or (publisher in url_feeds and url_feeds[publisher] != url):
+    if publisher in url_feeds and url_feeds[publisher] != url:
         publisher = f"{publisher} ({urlsplit(url).netloc})"
     url_feeds[publisher] = url
     url_listings[publisher] = listing
     trust([publisher])
     return f"Added {publisher}: {len(listing.paths)} files listed."
-
-
-def read_local(publisher: str) -> Callable[[str], str | None]:
-    folder = DATA / publisher
-
-    def read(path: str) -> str | None:
-        target = folder / path
-        return target.read_text() if safe_path(path) and target.is_file() else None
-
-    return read
 
 
 def read_remote(url: str) -> Callable[[str], str | None]:
@@ -108,9 +94,6 @@ def read_remote(url: str) -> Callable[[str], str | None]:
 
 def feed_states() -> list[FeedState]:
     states: list[FeedState] = []
-    for publisher in PUBLISHERS:
-        listing = listed_files((DATA / publisher / "datapackage.json").read_text())
-        states.append(FeedState(publisher, f"data/{publisher}/", listing.paths, read_files.get(publisher, frozenset()), listing.problem))
     for publisher, url in url_feeds.items():
         listing = url_listings[publisher]
         states.append(FeedState(publisher, url, listing.paths, read_files.get(publisher, frozenset()), listing.problem))
@@ -139,11 +122,8 @@ def poll_feed(publisher: str, listing: Listing, read: Callable[[str], str | None
 
 
 def poll() -> list[Outcome]:
-    """Reads every feed, the sample folders and then the URLs, as civicpatch's daily poll will."""
+    """Reads every feed added by URL, as civicpatch's daily poll will."""
     outcomes: list[Outcome] = []
-    for publisher in PUBLISHERS:
-        listing = listed_files((DATA / publisher / "datapackage.json").read_text())
-        outcomes += poll_feed(publisher, listing, read_local(publisher))
     for publisher, url in url_feeds.items():
         try:
             listing = listed_files(fetch(url))

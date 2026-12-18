@@ -14,7 +14,7 @@ const ANTHROPIC = process.env.ANTHROPIC_API_KEY;
 const yakima = {
   source: "https://example.org",
   subject: "ocd-jurisdiction/country:us/state:wa/place:yakima/government",
-  organizationLabel: "council",
+  organizationName: "council",
   records: [
     { name: "Patricia Byers", label: "Mayor", source_url: "https://www.yakimawa.gov/council/", end_date: "2027-12-31" },
     { name: "Matt Brown", label: "Assistant Mayor", source_url: "https://www.yakimawa.gov/council/" },
@@ -47,9 +47,9 @@ describe.skipIf(!ANTHROPIC)("reading two councils' pages with Claude", () => {
       if (outcome.kind !== "ok") return;
       const records = toRecords(outcome.extraction, page.url);
       for (const name of page.names) expect(records.map((r) => r.name)).toContain(name);
-      const update = await buildRoster({ ...yakima, subject: page.subject, organizationLabel: outcome.extraction.organization_label, records, agent: { type: "bot", model: outcome.model } });
+      const update = await buildRoster({ ...yakima, subject: page.subject, organizationName: outcome.extraction.organization_name, records, agent: { type: "bot", model: outcome.model } });
       expect(checkUpdate(update)).toEqual([]);
-      console.log(`${page.file}: ${records.length} records, organization "${outcome.extraction.organization_label}"`);
+      console.log(`${page.file}: ${records.length} records, organization "${outcome.extraction.organization_name}"`);
     }, 180_000);
   }
 });

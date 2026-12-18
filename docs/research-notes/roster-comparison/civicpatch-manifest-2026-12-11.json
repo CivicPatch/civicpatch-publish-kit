@@ -1,0 +1,309 @@
+{
+  "generated_at": "2026-12-11T09:02:31.928921+00:00",
+  "tables": [
+    {
+      "name": "divisions",
+      "rows": 8998,
+      "file": "divisions/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "jurisdictions",
+      "rows": 11833,
+      "file": "jurisdictions/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "level",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "data",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "meta_parent_ocdids",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "memberships",
+      "rows": 30108,
+      "file": "memberships/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "person_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "post_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "organization_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "label",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "start_date",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "end_date",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "opened_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        },
+        {
+          "name": "closed_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        },
+        {
+          "name": "source_labels",
+          "type": "VARCHAR[]"
+        }
+      ]
+    },
+    {
+      "name": "organizations",
+      "rows": 20243,
+      "file": "organizations/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "sort_order",
+          "type": "INTEGER"
+        },
+        {
+          "name": "url",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "meta_is_default",
+          "type": "BOOLEAN"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "people",
+      "rows": 29757,
+      "file": "people/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "name",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "other_names",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "emails",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "phones",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "urls",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "source_urls",
+          "type": "VARCHAR[]"
+        },
+        {
+          "name": "image",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "cdn_image",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "updated_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "posts",
+      "rows": 16931,
+      "file": "posts/data.parquet",
+      "columns": [
+        {
+          "name": "state",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "jurisdiction_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "organization_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "role_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "division_ocdid",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "role_aliases",
+      "rows": 287,
+      "file": "role_aliases/data.parquet",
+      "columns": [
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "role_id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "label",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "rows": 64,
+      "file": "roles/data.parquet",
+      "columns": [
+        {
+          "name": "id",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "label",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "status",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "is_unique",
+          "type": "BOOLEAN"
+        },
+        {
+          "name": "priority",
+          "type": "INTEGER"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP WITH TIME ZONE"
+        }
+      ]
+    }
+  ]
+}

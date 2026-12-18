@@ -8,3 +8,5 @@ __pycache__/
 .hypothesis/
 mise.local.toml
 /demo/uploads
+# Raw publisher data stays local: the roster comparison is generated from it (demo/roster-comparison/README.md).
+/docs/research-notes/roster-comparison/jurisdictional-jid-*/

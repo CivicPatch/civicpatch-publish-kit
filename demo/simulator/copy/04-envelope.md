@@ -7,7 +7,7 @@ An update is one CloudEvent (version 1.0) in JSON. It has three layers:
   "specversion": "1.0", "id": "...", "source": "...",
   "type": "...", "subject": "...", "time": "...", "dataschema": "...",
   "data": {
-    "organization_label": "...",
+    "organization_name": "...",
     "agent": { "type": "bot" },
     "records": [ { "name": "...", "label": "...", "source_url": "..." } ]
   }
@@ -30,7 +30,7 @@ An update is one CloudEvent (version 1.0) in JSON. It has three layers:
 | Field | | Meaning | Example |
 |---|---|---|---|
 | `records` | MUST | The people, one record each (section 5). A roster with no records says the organization is now empty. | `[ ... ]` |
-| `organization_label` | MUST in a roster | The one organization a roster covers, as your source writes it. Leave it out of people changes; their records name their own. | `Seattle City Council` |
+| `organization_name` | MUST in a roster | The one organization a roster covers, as your source writes it. Leave it out of people changes; their records name their own. | `Seattle City Council` |
 | `agent` | MAY | Who made the update: a person, or a scrape or LLM. Defaults to `bot`. | `{ "type": "bot" }` |
 
 ### data.agent

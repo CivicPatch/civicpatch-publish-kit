@@ -76,8 +76,8 @@ def _event(id: str, kind: str, time: str, records: list[dict[str, object]]) -> d
         data: dict[str, object] = {"records": records}
     else:
         # A roster names its organization once; its records leave it out.
-        data = {"organization_label": COUNCIL_NAME,
-                "records": [{k: v for k, v in r.items() if k != "organization_label"} for r in records]}
+        data = {"organization_name": COUNCIL_NAME,
+                "records": [{k: v for k, v in r.items() if k != "organization_name"} for r in records]}
     return {"specversion": "1.0", "id": id, "source": "https://example.org", "type": kind,
             "subject": SUBJECT, "time": time, "dataschema": DATASCHEMA_V1, "data": data}
 
@@ -85,21 +85,21 @@ def _event(id: str, kind: str, time: str, records: list[dict[str, object]]) -> d
 SAMPLES: list[tuple[str, str, dict[str, object]]] = [
     ("An organization roster", "Everyone in one organization on the day you checked it.",
      _event("ev-000123", ORGANIZATION_ROSTER, "2026-12-01T17:00:00Z", [
-         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_label": COUNCIL_NAME,
+         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_name": COUNCIL_NAME,
           "email": "jane.doe@seattle.gov", "source_url": "https://www.seattle.gov/council/doe"},
-         {"name": "Bob Ray", "label": "Council Member, District 2", "organization_label": COUNCIL_NAME,
+         {"name": "Bob Ray", "label": "Council Member, District 2", "organization_name": COUNCIL_NAME,
           "source_url": "https://www.seattle.gov/council/ray"},
-         {"name": "Mia Lee", "label": "Council President, Position 8", "organization_label": COUNCIL_NAME,
+         {"name": "Mia Lee", "label": "Council President, Position 8", "organization_name": COUNCIL_NAME,
           "source_url": "https://www.seattle.gov/council/lee"}])),
     ("Someone left", "An organization roster without them. Bob Ray was on your last roster, and he isn't on this one.",
      _event("ev-000124", ORGANIZATION_ROSTER, "2026-12-02T09:00:00Z", [
-         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_label": COUNCIL_NAME,
+         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_name": COUNCIL_NAME,
           "source_url": "https://www.seattle.gov/council/doe"},
-         {"name": "Mia Lee", "label": "Council President, Position 8", "organization_label": COUNCIL_NAME,
+         {"name": "Mia Lee", "label": "Council President, Position 8", "organization_name": COUNCIL_NAME,
           "source_url": "https://www.seattle.gov/council/lee"}])),
     ("A second email", "Jane has a second official email address, so it comes as a second record for the same office. Fields you leave out are not changed.",
      _event("ev-000125", PEOPLE_CHANGES, "2026-12-03T09:00:00Z", [
-         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_label": COUNCIL_NAME,
+         {"name": "Jane Doe", "label": "Council Member, District 1", "organization_name": COUNCIL_NAME,
           "email": "district1@seattle.gov", "source_url": "https://www.seattle.gov/council/doe"}])),
 ]
 

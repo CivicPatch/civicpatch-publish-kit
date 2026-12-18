@@ -3,8 +3,6 @@ from pathlib import Path
 
 from feeds import Listing, feed_name, feed_url_problem, file_url, lines, listed_files, safe_path, unread
 
-DATA = Path(__file__).resolve().parents[2] / "data"
-
 
 def package(path: object) -> str:
     return json.dumps({"name": "creyton", "resources": [{"name": "readme", "path": "README.md"},
@@ -42,25 +40,6 @@ def test_a_bad_line_is_reported_and_the_rest_still_count() -> None:
         (1, {"id": "1"}, True), (3, None, False), (4, None, False), (5, {"id": "2"}, True)]
 
 
-def test_the_sample_feeds_are_readable() -> None:
-    for folder in ("civicpatch", "creyton"):
-        listing = listed_files((DATA / folder / "datapackage.json").read_text())
-        assert listing.problem is None and listing.paths, folder
-        for path in listing.paths:
-            assert safe_path(path)
-            assert all(line.problem is None for line in lines(path, (DATA / folder / path).read_text())), path
-
-
-def test_poll_now_reads_each_feed_once_and_creyton_removes_bob() -> None:
-    import server
-
-    first = server.poll()
-    assert {o.status for o in first} == {"accepted"} and len(first) == 4
-    assert server.poll() == []
-    roster = server.fold(server.received, server.policy)
-    assert sorted(p.name for p in roster.people["council"].values()) == ["Jane Doe", "Mia Lee"]
-
-
 def test_a_feed_address_must_be_a_web_datapackage() -> None:
     assert feed_url_problem("https://box.tail1234.ts.net/civicpatch-feed-demo/datapackage.json") is None
     assert feed_url_problem("file:///etc/datapackage.json") == "use an http or https address"
@@ -81,9 +60,22 @@ def test_a_feed_is_named_by_its_datapackage() -> None:
     assert feed_name(json.dumps({"name": " "}), "box.example") == "box.example"
 
 
-def test_a_feed_added_by_url_is_polled_like_a_folder(tmp_path: Path) -> None:
+SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
+MEMBERS = "https://www.seattle.gov/council/members"
+JANE = {"name": "Jane Doe", "label": "Council Member, District 1", "source_url": MEMBERS}
+BOB = {"name": "Bob Ray", "label": "Council Member, District 2", "source_url": MEMBERS}
+MIA = {"name": "Mia Lee", "label": "Mayor", "source_url": MEMBERS}
+
+
+def roster(id: str, day: str, *records: dict[str, str]) -> str:
+    return json.dumps({"specversion": "1.0", "id": id, "source": "https://example.org",
+                       "type": "org.civicpatch.organization_roster", "subject": SEATTLE, "time": f"{day}T12:00:00Z",
+                       "dataschema": "https://civicpatch.org/schemas/updates/v1.json",
+                       "data": {"organization_name": "Seattle City Council", "records": list(records)}}) + "\n"
+
+
+def test_a_feed_added_by_url_is_polled_once_and_a_later_roster_removes_bob(tmp_path: Path) -> None:
     import functools
-    import shutil
     import threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -91,9 +83,11 @@ def test_a_feed_added_by_url_is_polled_like_a_folder(tmp_path: Path) -> None:
 
     feed = tmp_path / "my-feed"
     feed.mkdir()
-    shutil.copy(DATA / "civicpatch" / "2026-11-01-roster.jsonl", feed / "a.jsonl")
+    (feed / "a.jsonl").write_text(roster("a", "2026-11-15", JANE, BOB, MIA))
+    (feed / "b.jsonl").write_text(roster("b", "2026-12-01", JANE, MIA))
     (feed / "datapackage.json").write_text(json.dumps(
-        {"name": "my-feed", "resources": [{"name": "updates", "format": "jsonl", "path": ["a.jsonl"]}]}))
+        {"name": "my-feed", "resources": [{"name": "updates", "format": "jsonl", "path": ["a.jsonl", "b.jsonl"]}]}))
+
     class Quiet(SimpleHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
             pass
@@ -102,10 +96,12 @@ def test_a_feed_added_by_url_is_polled_like_a_folder(tmp_path: Path) -> None:
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         url = f"http://127.0.0.1:{httpd.server_address[1]}/my-feed/datapackage.json"
-        assert server.add_url_feed(url) == "Added my-feed: 1 files listed."
+        assert server.add_url_feed(url) == "Added my-feed: 2 files listed."
         assert server.add_url_feed("https://x.example/feed/") == "Not added: use the address of the feed's datapackage.json."
         outcomes = [o for o in server.poll() if o.publisher == "my-feed"]
-        assert [o.file for o in outcomes] == ["a.jsonl"] and outcomes[0].status != "skipped"
+        assert [(o.file, o.status) for o in outcomes] == [("a.jsonl", "accepted"), ("b.jsonl", "accepted")]
         assert [o for o in server.poll() if o.publisher == "my-feed"] == []
+        roster_now = server.fold(server.received, server.policy)
+        assert sorted(p.name for p in roster_now.people["council"].values()) == ["Jane Doe", "Mia Lee"]
     finally:
         httpd.shutdown()

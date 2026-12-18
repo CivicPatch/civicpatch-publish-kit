@@ -35,13 +35,13 @@ def day_of(time: object) -> int:
     return int(datetime.fromisoformat(text).timestamp() // SECONDS_PER_DAY)
 
 
-def _record(item: dict[str, object], name_field: str, organization_label: object) -> Record:
+def _record(item: dict[str, object], name_field: str, organization_name: object) -> Record:
     end_date = item.get("end_date")
     name = item[name_field] if name_field in item or name_field == "name" else item["name"]
     return Record(
         name=str(name),
         labels=(_one(item["label"], "label"),),
-        organization=_organization(item.get("organization_label") or organization_label),
+        organization=_organization(item.get("organization_name") or organization_name),
         emails=() if item.get("email") is None else (_one(item["email"], "email"),),
         end_date=None if end_date is None else str(end_date),
     )
@@ -81,9 +81,9 @@ def _cloudevent(raw: RawUpdate, name_field: str) -> Update:
         publisher=raw.publisher,
         id=raw.id,
         kind=TYPE_TO_KIND[str(body["type"])],
-        subject=_organization(data["organization_label"]) if "organization_label" in data else str(body["subject"]),
+        subject=_organization(data["organization_name"]) if "organization_name" in data else str(body["subject"]),
         seen_at=day_of(body["time"]),
-        records=tuple(_record(_record_object(item), name_field, data.get("organization_label")) for item in items),
+        records=tuple(_record(_record_object(item), name_field, data.get("organization_name")) for item in items),
         human=_is_human(data.get("agent")),
     )
 

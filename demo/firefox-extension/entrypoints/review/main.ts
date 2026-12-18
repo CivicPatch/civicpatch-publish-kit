@@ -189,10 +189,10 @@ $("#read").addEventListener("click", async () => {
   records = toRecords(outcome.extraction, pick.url);
   model = outcome.model;
   renderRecords();
-  $("#organization").textContent = outcome.extraction.organization_label;
+  $("#organization").textContent = outcome.extraction.organization_name;
   // No place yet: try again with the organization's name, which is often clearer than the address.
   if (place === null && (await mayReachCivicpatch())) {
-    const query = searchFromOrganization(outcome.extraction.organization_label);
+    const query = searchFromOrganization(outcome.extraction.organization_name);
     picker.setQuery(query);
     void picker.search(query);
   }
@@ -281,11 +281,11 @@ $("#delete").addEventListener("click", async () => {
 /** Accepting the cards: builds the update from them, checks it against the schema, and adds it to the feed. */
 $("#save").addEventListener("click", async () => {
   const settings = await loadSettings();
-  const organizationLabel = ($("#organization").textContent ?? "").trim();
+  const organizationName = ($("#organization").textContent ?? "").trim();
   const found = problems(settings);
   const missing = [
     records.length === 0 && "at least one official",
-    organizationLabel === "" && "organization_label",
+    organizationName === "" && "organization_name",
     place === null && "the place",
     found.website && "website (Settings)",
     (found.folder || found.publisherName || found.contactName || found.contactEmail) && "feed settings",
@@ -293,7 +293,7 @@ $("#save").addEventListener("click", async () => {
   if (missing.length > 0) return say("#save-status", `Missing: ${missing.join(", ")}.`, true);
   const human = $<HTMLInputElement>("#human").checked;
   const update = await buildRoster({
-    source: settings.website, subject: place!.ocdid, organizationLabel, records, time: new Date(),
+    source: settings.website, subject: place!.ocdid, organizationName, records, time: new Date(),
     agent: human ? { type: "human" } : { type: "bot", model },
   });
   const wrong = checkUpdate(update);

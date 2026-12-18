@@ -1,28 +1,40 @@
-# Every task a person runs is here under a plain name (`mise run <name>`); the `//path:task` names stay in
-# this file. The sub-projects' other tasks are steps of these. Add each new SDK or demo with its own mise.toml to config_roots.
-monorepo_root = true
-
-[monorepo]
-config_roots = ["sdks/python", "demo/simulator", "demo/firefox-extension"]
+# Every task a person runs is here under a plain name (`mise run <name>`); each runs a sub-project's own task in
+# its folder (`mise -C <folder> run <task>`). Inside a sub-project's folder, its tasks run by their plain names too.
 
 [tasks.demo]
-depends = ["//demo/simulator:serve", "//demo/simulator:serve-site", "//demo/simulator:serve-uploads"]
+run = "mise -C demo/simulator run serve ::: serve-site ::: serve-uploads"
 description = "Rebuild demo/site and serve it on :8767, the simulator on :8766, and an upload folder for feeds on :8770; on 127.0.0.1, or DEMO_HOST"
 
 [tasks.extension]
-depends = ["//demo/firefox-extension:share"]
+run = "mise -C demo/firefox-extension run share"
 description = "Build and zip the Firefox extension, and serve the zip on :8769 to load on your own computer"
 
 [tasks.check]
 # The Python SDK is out of this check while it's reworked separately (2026-12-07); add
-# "//sdks/python:check" back with it, and a root `schema` task for its schema.
-depends = ["//demo/simulator:check", "//demo/firefox-extension:check"]
+# `mise -C sdks/python run check` back with it, and a root `schema` task for its schema.
+run = [
+  "mise -C demo/simulator run check",
+  "mise -C demo/firefox-extension run check",
+  "mise -C demo/roster-comparison run check",
+]
 description = "Every check CI runs"
 
 [tasks.live]
-depends = ["//demo/firefox-extension:live"]
+run = "mise -C demo/firefox-extension run live"
 description = "The extension's check against real Claude; runs only with ANTHROPIC_API_KEY set (README)"
 
 [tasks.site]
-depends = ["//demo/simulator:build"]
+run = "mise -C demo/simulator run build"
 description = "Rebuild demo/site without serving it"
+
+[tasks.fetch]
+run = "mise -C demo/roster-comparison run fetch"
+description = "Roster comparison: cache jurisdictional.org's council seats for the sample (spends free API reads; cached)"
+
+[tasks.feeds]
+run = "mise -C demo/roster-comparison run feeds"
+description = "Roster comparison: make each publisher's update.v1 feed (CREYTON_WORKBOOK = the .xlsx path; asks for contacts once)"
+
+[tasks.compare]
+run = "mise -C demo/roster-comparison run serve"
+description = "Roster comparison: make the feeds, build the page and serve it on :8771 (STATE, default ca; DEMO_HOST)"

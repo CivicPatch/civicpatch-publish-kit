@@ -20,7 +20,7 @@ jobs:
           version=$(uv version --short)
           test "python-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, package $version"; exit 1; }
       - run: mise run check
-      - run: mise run //sdks/python:build
+      - run: mise -C sdks/python run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: python-dist
