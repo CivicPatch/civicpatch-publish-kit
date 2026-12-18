@@ -36,6 +36,7 @@ def test_sources_credit_each_publisher_and_say_when_no_license_is_stated():
                     "c": About("civicpatch open data", "https://civicpatch.org", "", "")},
                    {"j": ["data/ca-j-local.jsonl"]})
     assert "Contains information from Jurisdictional (" in html and ">ODbL-1.0</a>." in html
+    assert '<footer class="note" id="sources">' in html
     assert "civicpatch open data (" in html and "license not stated.</li>" in html
     assert '<a href="data/ca-j-local.jsonl" download>ca-j-local.jsonl</a>' in html
 

@@ -306,7 +306,7 @@ def credits(by_publisher: dict[Publisher, About], downloads: dict[Publisher, lis
         return (f"<li>Contains information from {escape(c.title)} ({site}), {terms}."
                 f'{f" Download its records (JSON Lines): {files}" if files else ""}</li>')
 
-    return f'<footer class="note"><h2>Sources</h2><ul>{"".join(line(p, c) for p, c in by_publisher.items())}</ul></footer>'
+    return f'<footer class="note" id="sources"><h2>Sources</h2><ul>{"".join(line(p, c) for p, c in by_publisher.items())}</ul></footer>'
 
 
 def left_out_table(problems: list[Problem] | None) -> Html:
@@ -331,6 +331,7 @@ def page(comparisons: list[PlaceComparison], overviews: dict[Publisher, Overview
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roster comparison: California sample</title><style>{css}</style></head><body>
 <header><h1>Roster comparison: CA sample</h1>
+<p><a href="#sources">Jump to sources</a></p>
 {LEGEND}</header>
 <main>
 <details class="overview"><summary><h2>{caption}</h2></summary>{schema_table(caption, overviews)}</details>
