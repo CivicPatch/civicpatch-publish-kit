@@ -1,123 +1,116 @@
-import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+import pytest
+from civic_schemas.organization import Organization
+from civic_schemas.person import Person
+from civic_schemas.post import Post
 
-from feed import files, folder, history, package, update_v1
-from model import Record
+from feed import file, history
+from publishers import about, publish
+from publishers.membership import Membership
+from publishers.rosters import BadRow, Reading, Roster, identifiers, person_id, post_id
 
-SCHEMA = json.loads((Path(__file__).parents[3] / "schema" / "update.v1.json").read_text())
-TIME, LATER = "2026-12-11T00:00:00Z", "2026-12-12T00:00:00Z"
-SOURCE = "https://creyton.example"
-SUBJECT = "ocd-jurisdiction/country:us/state:ca/place:x/government"
-ABOUT = package.About("Creyton", "https://creyton.example", "Cy", "cy@creyton.example", "Creyton", "ODbL-1.0",
-                      "https://opendatacommons.org/licenses/odbl/1-0/")
-
-
-def mayor(**fields: str) -> Record:
-    values = {"name": "Ana Silva", "label": "Mayor", "organization_name": "City Council",
-              "source_url": "https://x.gov/council", **fields}
-    return Record(**values)
+PLACE, OTHER = (f"ocd-jurisdiction/country:us/state:ca/place:{p}/government" for p in "xy")
 
 
-def build(*records: Record, time: str = TIME) -> list[update_v1.Json]:
-    return update_v1.build("creyton", SOURCE, {SUBJECT: list(records)}, time).events
+def council(*names: str, name: str = "City Council", place: str = PLACE, start: str = "") -> Roster:
+    organization = Organization(jurisdiction_id=place, name=name, url=None, posts=[Post(label="Member", maximum_memberships=9)],
+                                identifiers=identifiers("x", "body", name.split()[-1]))
+    people = tuple(Person(id=person_id("x", n), name=n) for n in names)
+    return Roster(organization=organization, people=people, memberships=tuple(
+        Membership(person_id=person_id("x", n), organization_id=organization.id, post_id=post_id(organization, "Member"),
+                   label="Member", partial_valid_from=start) for n in names))
 
 
-def test_events_validate_against_update_v1_with_partial_dates():
-    built = update_v1.build("civicpatch", SOURCE, {SUBJECT: [mayor(start_date="2022", end_date="2028-11")]}, TIME)
-    assert built.left_out_by_subject == {}
-    assert update_v1.schema_problems(Draft202012Validator(SCHEMA), built.events[0]) == []
+def reading(*rosters: Roster, bad: tuple[BadRow, ...] = (), answered: tuple[str, ...] = (PLACE, OTHER)) -> Reading:
+    by_place: dict[str, list[Roster]] = {}
+    for roster in rosters:
+        by_place.setdefault(str(roster.organization.jurisdiction_id), []).append(roster)
+    return Reading(by_place, list(bad), frozenset(answered))
 
 
-def test_the_schema_still_refuses_a_date_that_is_not_one():
-    assert update_v1.schema_problems(Draft202012Validator(SCHEMA), build(mayor(end_date="soon"))[0])
+def names(rosters: list[Roster]) -> list[tuple[str, list[str]]]:
+    return [(r.organization.name, [p.name for p in r.people]) for r in rosters]
 
 
-def test_one_roster_per_organization():
-    clerk = mayor(name="Cal Clerk", label="City Clerk", organization_name="City Officers")
-    assert [history.key(e)[1] for e in build(mayor(), clerk)] == ["City Council", "City Officers"]
+def test_one_left_one_joined_one_changed_then_nothing(tmp_path: Path):
+    path = tmp_path / "ca" / "x" / "local.jsonl"
+    assert "2 joined" in publish.publish(path, reading(council("Ana", "Bo")))
+    second = reading(council("Ana", "Cy", start="2022"))
+    assert publish.publish(path, second) == "1 organizations, 1 joined, 1 left, 1 changed"
+    stamp = path.stat().st_mtime_ns
+    assert publish.publish(path, second) == "1 organizations, nothing changed"
+    assert path.stat().st_mtime_ns == stamp
+    changes = history.changes([council("Ana", "Bo")], file.read(path))
+    assert (changes.joined, changes.left, changes.changed) == (["Cy"], ["Bo"], ["Ana"])
 
 
-def test_a_record_without_organization_or_source_is_left_out_and_said():
-    built = update_v1.build("creyton", SOURCE, {SUBJECT: [mayor(organization_name=""), mayor(name="Bo Chen", source_url="")]}, TIME)
-    assert built.events == []
-    assert built.left_out_by_subject == {SUBJECT: ["Ana Silva: no organization_name", "Bo Chen: no source_url"]}
+def test_an_organization_gone_from_the_source_gets_an_empty_line_and_keeps_it():
+    last = [council("Ana"), council("Bo", name="Parks Board")]
+    after = history.updated(last, reading(council("Ana")))
+    assert names(after) == [("Parks Board", []), ("City Council", ["Ana"])]
+    assert after[0].memberships == () and after[0].organization.posts == []
+    assert history.updated(after, reading(council("Ana"))) == after
 
 
-def test_records_come_back_as_they_went_in():
-    record = mayor(email="ana@x.gov", start_date="2022-12-01")
-    assert history.records_by_subject(files.events_in(files.jsonl(build(record)))) == {SUBJECT: [record]}
+def test_an_organization_with_a_bad_person_row_keeps_its_last_line_and_the_others_are_replaced():
+    last = [council("Ana", "Bo"), council("Cy", name="Parks Board")]
+    now = reading(council("Ana"), council("Di", name="Parks Board"), bad=(BadRow(PLACE, "Bo: no title", "Council"),))
+    assert names(history.updated(last, now)) == [("Parks Board", ["Di"]), ("City Council", ["Ana", "Bo"])]
+    assert names(history.updated([], now)) == [("Parks Board", ["Di"])]
 
 
-def test_a_rerun_of_the_same_roster_is_the_same_bytes():
-    assert files.jsonl(build(mayor())) == files.jsonl(build(mayor()))
+def test_a_bad_row_that_names_no_organization_holds_its_whole_place_and_one_that_holds_nothing_holds_nothing():
+    last = [council("Ana"), council("Cy", place=OTHER)]
+    now = (council("Bo"), council("Di", place=OTHER))
+    held = reading(*now, bad=(BadRow(PLACE, "a row with no body", ""), BadRow(OTHER, "a leader with no term")))
+    assert names(history.updated(last, held)) == [("City Council", ["Ana"]), ("City Council", ["Di"])]
 
 
-def test_a_later_roster_replaces_the_earlier_one():
-    events = build(mayor()) + build(mayor(name="Bo Chen"), time=LATER)
-    assert [r.name for r in history.records_by_subject(events)[SUBJECT]] == ["Bo Chen"]
+def test_a_place_the_source_failed_to_return_keeps_its_lines():
+    last = [council("Ana"), council("Bo", place=OTHER)]
+    assert names(history.updated(last, reading(answered=(OTHER,)))) == [("City Council", ["Ana"]), ("City Council", [])]
 
 
-def test_an_unchanged_roster_is_not_sent_again_even_in_another_order():
-    sent = build(mayor(), mayor(name="Bo Chen", label="Council Member"))
-    again = build(mayor(name="Bo Chen", label="Council Member"), mayor(), time=LATER)
-    assert history.changes("creyton", SOURCE, sent, again, LATER) == []
+def test_a_renamed_organization_is_still_the_same_one():
+    after = history.updated([council("Ana")], reading(council("Ana", name="X City Council")))
+    assert names(after) == [("X City Council", ["Ana"])]
 
 
-def test_a_changed_roster_is_sent():
-    sent = build(mayor())
-    assert history.changes("creyton", SOURCE, sent, build(mayor(email="ana@x.gov"), time=LATER), LATER) != []
+def test_a_write_that_fails_halfway_leaves_the_old_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    path = tmp_path / "local.jsonl"
+    file.replace(path, [council("Ana")])
+    write = Path.write_text
+
+    def full_disk(self: Path, data: str, encoding: str | None = None) -> int:
+        write(self, data[:40], encoding=encoding)
+        raise OSError("no space left")
+
+    monkeypatch.setattr(Path, "write_text", full_disk)
+    with pytest.raises(OSError):
+        file.replace(path, [council("Bo")])
+    assert names(file.read(path)) == [("City Council", ["Ana"])]
 
 
-def test_an_organization_that_is_gone_gets_an_empty_roster():
-    clerk = mayor(name="Cal Clerk", label="City Clerk", organization_name="City Officers")
-    sent = build(mayor(), clerk)
-    new = history.changes("creyton", SOURCE, sent, build(mayor(), time=LATER), LATER)
-    assert [(history.key(e)[1], len(history.rosters([e])[history.key(e)])) for e in new] == [("City Officers", 0)]
-    assert update_v1.schema_problems(Draft202012Validator(SCHEMA), new[0]) == []
-    assert [r.name for r in history.records_by_subject(sent + new)[SUBJECT]] == ["Ana Silva"]
+def test_a_file_reads_back_as_written_and_a_bad_line_is_named():
+    written = [council("Ana\u2028Silva", start="2022-06"), council()]
+    assert file.parsed(file.lines(written)) == written
+    with pytest.raises(ValueError, match="local.jsonl:2"):
+        file.parsed(file.lines([council("Ana")]) + "{}\n", "local.jsonl")
 
 
-def test_files_split_by_size_in_order():
-    events = build(mayor()) + build(mayor(name="Bo Chen"), time=LATER)
-    one = len(files.jsonl(events[:1]).encode())
-    assert [len(c) for c in files.chunks(events, max_bytes=one)] == [1, 1]
-    assert [len(c) for c in files.chunks(events)] == [2]
+def test_a_levels_file_holds_only_its_own_places():
+    both = reading(council("Ana"), council("Bo", place=OTHER), bad=(BadRow(OTHER, "bad", ""),))
+    mine = publish.within(both, {PLACE})
+    assert (list(mine.rosters), mine.bad_rows, mine.answered) == ([PLACE], [], {PLACE})
 
 
-def test_about_needs_every_field_an_https_homepage_and_an_email():
-    assert package.about_problems(ABOUT) == []
-    bad = package.About("Creyton", "http://creyton.example", "", "not-an-email", "Creyton", "", "http://x.example")
-    assert package.about_problems(bad) == ["contact_name is empty", "license_name is empty",
-                                           "homepage must start with https://", "contact_email is not an email address",
-                                           "license_url must start with https://"]
-
-
-def test_datapackage_lists_files_contributors_and_license_as_data_package_v2():
-    made = package.datapackage("creyton", ABOUT, ["2026-12-11-abc.jsonl"])
-    assert package.listed(json.dumps(made)) == ["2026-12-11-abc.jsonl"]
-    assert made["contributors"] == [{"title": "Cy", "email": "cy@creyton.example", "organization": "Creyton"}]
-    assert made["$schema"] == "https://datapackage.org/profiles/2.0/datapackage.json"
-    assert made["licenses"] == [{"name": "ODbL-1.0", "path": "https://opendatacommons.org/licenses/odbl/1-0/"}]
-
-
-def test_a_feed_folder_only_ever_grows(tmp_path: Path):
-    first = build(mayor())
-    folder.append(tmp_path, "creyton", ABOUT, first, TIME)
-    listed_once = package.listed((tmp_path / "datapackage.json").read_text())
-    unchanged = history.changes("creyton", SOURCE, folder.read(tmp_path), build(mayor(), time=LATER), LATER)
-    folder.append(tmp_path, "creyton", ABOUT, unchanged, LATER)
-    assert package.listed((tmp_path / "datapackage.json").read_text()) == listed_once
-    changed = history.changes("creyton", SOURCE, folder.read(tmp_path), build(mayor(name="Bo Chen"), time=LATER),
-                           LATER)
-    folder.append(tmp_path, "creyton", ABOUT, changed, LATER)
-    names = package.listed((tmp_path / "datapackage.json").read_text())
-    assert names[:1] == listed_once and len(names) == 2
-    assert (tmp_path / listed_once[0]).read_text() == files.jsonl(first)
-
-
-def test_credit_reads_title_homepage_and_license_back():
-    made = json.dumps(package.datapackage("creyton", ABOUT, []))
-    assert package.credit(made) == package.Credit("Creyton", "https://creyton.example", "ODbL-1.0",
-                                                  "https://opendatacommons.org/licenses/odbl/1-0/")
+def test_a_license_is_read_from_the_settings_and_a_missing_one_is_asked_for(tmp_path: Path):
+    path = tmp_path / "feeds.yaml"
+    path.write_text("creyton:\n  title: Creyton\n  homepage: http://x.example\n  license_name:\n  contact_email: c@x.example\n")
+    found = about.read(path)
+    assert about.problems(found["creyton"]) == [
+        "license_name is empty", "license_url is empty", "homepage must start with https://"]
+    assert (found["jurisdictional"].license_name, about.problems(found["jurisdictional"])) == ("ODbL-1.0", [])
+    about.save(found, path)
+    assert about.read(path) == found and "contact_email: c@x.example" in path.read_text()

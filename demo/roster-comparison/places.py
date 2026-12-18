@@ -8,6 +8,7 @@ from pathlib import Path
 from model import Level, Place
 
 ROOT = Path(__file__).parent
+FEEDS = ROOT / "feeds"
 PROBLEMS = "problems.json"  # Contract: publishers/publish.py writes it in feeds/<state>/, build.py shows it
 
 

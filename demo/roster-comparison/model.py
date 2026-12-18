@@ -1,41 +1,31 @@
-"""The types every other module speaks: publishers, records, and a place's comparison."""
-
 from dataclasses import dataclass
 from typing import Literal, TypedDict
+from uuid import UUID
 
-# A publisher is named by its feed folder (feeds/<state>/<publisher>/): the comparison knows none by name.
+from civic_schemas.organization import Organization
+from civic_schemas.person import Person
+from civic_schemas.post import Post
+
+from publishers.membership import Membership
+
+# Contract: a publisher is named by its folder (feeds/<state>/<publisher>/): the comparison knows none by name.
 Publisher = str
-# Which government a place's officials serve, as civicpatch's roster comparisons name it; a feed folder per level.
 Level = Literal["local", "county", "state"]
 LEVELS: tuple[Level, ...] = ("local", "county", "state")
 
-# Where one publisher's record stands against the others for the same person.
-#   same: every publisher listing the person gives the same label   differs: any label differs, a missing
-#   division included   missing: not listed, though the publisher uses that label (division aside) elsewhere in
-#   the state   untracked: not listed, and the publisher never uses that label   noroster: no data for the place
-State = Literal["same", "differs", "missing", "untracked", "noroster"]
-AGREEING: frozenset[State] = frozenset({"same", "untracked", "noroster"})
+# Contract: render.py words these. "extra" and "none" are the two sides of a membership only one publisher gives a person.
+State = Literal["same", "differs", "extra", "none", "missing", "untracked", "noroster"]
+DISAGREEING: frozenset[State] = frozenset({"differs", "missing"})
 
-# The Record fields the comparison counts, in update.v1's order.
-Field = Literal["label", "source_url", "email", "phone", "url", "image", "start_date", "end_date"]
-FIELDS: tuple[Field, ...] = ("label", "source_url", "email", "phone", "url", "image", "start_date", "end_date")
-# The fields shown side by side per person (label has its own tables), and those whose values are compared: a
-# link or picture differs between publishers as a matter of course, an email or a date should not.
-DETAIL_FIELDS: tuple[Field, ...] = ("email", "phone", "url", "image", "start_date", "end_date", "source_url")
-COMPARED_FIELDS: frozenset[Field] = frozenset({"email", "phone", "start_date", "end_date"})
+Field = Literal["email", "phone", "link", "image", "start", "term end", "left", "confidence", "record changed",
+                "verified", "checked by", "sources"]
+PERSON_FIELDS: tuple[Field, ...] = ("email", "phone", "link", "image")
+DATE_FIELDS: tuple[Field, ...] = ("start", "term end", "left")
+ABOUT_FIELDS: tuple[Field, ...] = ("confidence", "record changed", "verified", "checked by", "sources")
+COMPARED_FIELDS: frozenset[Field] = frozenset({"email", "phone", *DATE_FIELDS})
 
-# One publisher's value of one field for one person.
-#   filled: has it   differs: has it, and another publisher has another   extra: the only one of several
-#   publishers listing this person to have it   empty: lists the person, not the value, though it gives that field
-#   for others   never: lists the person, and never gives that field for anyone   absent: doesn't list them
-FieldState = Literal["filled", "differs", "extra", "empty", "never", "absent"]
-
-
-@dataclass(frozen=True)
-class Statewide:
-    """What each publisher lists anywhere in the state: the measure for what it leaves out at one place."""
-    labels: dict["Publisher", frozenset[str]]  # every label it uses, without its division (labels.without_division)
-    fields: dict["Publisher", frozenset["Field"]]
+# Contract: render.py words these. "empty": given for others; "never": for nobody; "unfetched": we never asked.
+FieldState = Literal["filled", "differs", "extra", "empty", "never", "unfetched", "absent"]
 
 
 class Place(TypedDict):
@@ -46,21 +36,35 @@ class Place(TypedDict):
 
 
 @dataclass(frozen=True)
-class Record:
-    """Contract: one membership, as civicpatch's source records (update.v1 Record) have it."""
-    name: str
+class Held:
+    membership: Membership
+    organization: Organization
+    post: Post | None
+
+
+@dataclass(frozen=True)
+class Official:
+    person: Person
+    held: tuple[Held, ...]
+
+
+Officials = dict[Publisher, list[Official]]
+
+
+@dataclass(frozen=True)
+class Value:
+    text: str
+    url: str = ""
+    collected: str = ""
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Vacancy:
+    publisher: Publisher
     label: str
     organization_name: str
-    source_url: str = ""
-    email: str = ""
-    phone: str = ""
-    url: str = ""
-    image: str = ""
-    start_date: str = ""
-    end_date: str = ""
-
-
-Feeds = dict[Publisher, list[Record]]  # every publisher compared, in column order; [] when it has no data
+    count: int
 
 
 @dataclass(frozen=True)
@@ -73,38 +77,60 @@ class Problem:
 @dataclass(frozen=True)
 class Cell:
     state: State
-    text: str  # the label as shown; empty when there is no record
-    record: Record | None
+    title: str = ""
+    held: Held | None = None
+
+
+Line = tuple[Cell, ...]
 
 
 @dataclass(frozen=True)
 class FieldRow:
-    field: Field
-    values: tuple[str, ...]  # one per publisher, in column order; "" when it has none
+    name: str
+    field: Field | Literal["district"]
+    values: tuple[tuple[Value, ...], ...]
     states: tuple[FieldState, ...]
 
 
 @dataclass(frozen=True)
 class PersonRow:
     name: str
-    cells: tuple[Cell, ...]  # one per publisher, in column order
+    lines: tuple[Line, ...]
+    district: FieldRow | None
     publishers: int  # how many publishers list this person
     agreed: bool
-    fields: tuple[FieldRow, ...] = ()  # the DETAIL_FIELDS any publisher fills for this person
+    fields: tuple[FieldRow, ...]
+
+
+@dataclass(frozen=True)
+class Unfetched:
+    fields: frozenset[Field]
+    people: frozenset[UUID | None]
+
+
+@dataclass(frozen=True)
+class Statewide:
+    titles: dict[Publisher, frozenset[str]]
+    fields: dict[Publisher, frozenset[Field]]
+    unfetched: dict[Publisher, Unfetched]
 
 
 @dataclass(frozen=True)
 class PlaceComparison:
     place: Place
-    publishers: tuple[Publisher, ...]  # the columns, in order
-    feeds: Feeds
+    officials: Officials
     covered: dict[Publisher, bool]
     rows: tuple[PersonRow, ...]
-    orgs: dict[Publisher, str]  # the org most of a publisher's people are in
+    orgs: dict[Publisher, str]
     sources: dict[str, int]  # source page -> its number at this place
     match: int | None  # % of people every publisher with data agrees on; None below 2 publishers
     extra_people: dict[Publisher, int]  # people only this publisher lists; 0 when fewer than 2 publishers have data
-    extra: dict[Publisher, dict[Field, int]]  # per field, the values only this publisher gives (FieldState extra)
+    extra: dict[Publisher, dict[Field, int]]
+    vacancies: tuple[Vacancy, ...]
+
+    @property
+    def publishers(self) -> tuple[Publisher, ...]:
+        return tuple(self.officials)
 
     @property
     def compared(self) -> int:

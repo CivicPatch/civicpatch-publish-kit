@@ -1,46 +1,63 @@
-"""The shell: read every publisher's feeds (publishers/publish.py writes them), compare each place, write
-page/index.html, the one output that is committed (the feeds and their sources stay local). The comparison sees only what the feeds carry; the page's place links are read beside them.
-"""
-
 import json
 import sys
 from pathlib import Path
 
 import render
-from compare import compare_place, statewide
-from feed import folder, history
-from model import Feeds, Place, Problem, Publisher, Record
-from places import PROBLEMS, ROOT, sample
-from publishers import civicpatch, jurisdictional
+import schema_table
+from compare import Files, compare_place, statewide
+from feed import file
+from model import Field, Place, PlaceComparison, Problem, Publisher, Unfetched
+from places import FEEDS, PROBLEMS, ROOT, sample
+from publishers import about, civicpatch, jurisdictional
+from publishers.rosters import Ocdid, Problems, Roster, left_out
+
+ByPlace = dict[Ocdid, list[Roster]]
 
 
-def problems(saved: dict[Publisher, dict[str, list[str]]], places: list[Place]) -> list[Problem]:
-    return [Problem(place["name"], publisher, line) for place in places for publisher, by_jurisdiction in saved.items()
-            for line in by_jurisdiction.get(place["ocdid"], [])]
+def read(folder: Path) -> ByPlace:
+    out: ByPlace = {}
+    for path in sorted(folder.glob("*.jsonl")):
+        for roster in file.read(path):
+            out.setdefault(str(roster.organization.jurisdiction_id), []).append(roster)
+    return out
 
 
-def main(state: str) -> Path:
-    """One state's comparison, every level's feed folder in it: a comparison is always one state."""
+def problems(saved: dict[Publisher, Problems], by_publisher: dict[Publisher, ByPlace], places: list[Place]) -> list[Problem]:
+    return [Problem(place["name"], publisher, line) for place in places for publisher, by_place in by_publisher.items()
+            for line in (*saved.get(publisher, {}).get(place["ocdid"], []),
+                         *(line for roster in by_place.get(place["ocdid"], []) for line in left_out(roster)))]
+
+
+def overview(rosters: list[Roster], comparisons: list[PlaceComparison], publisher: Publisher,
+             unfetched: Unfetched | None) -> render.Overview:
+    extra: dict[Field, int] = {}
+    for found in (c.extra[publisher] for c in comparisons):
+        extra = {field: extra.get(field, 0) + n for field, n in found.items()}
+    return render.Overview(schema_table.filled(rosters), schema_table.collected(rosters), unfetched, extra,
+                           sum(c.extra_people[publisher] for c in comparisons))
+
+
+def main(state: str, feeds: Path = FEEDS) -> Path:
     places = sample(state)
     ocdid_by_geoid = {p["geoid"]: p["ocdid"] for p in places}
-    publishers = sorted(folder.name for folder in (ROOT / "feeds" / state).glob("*/"))
-    by_subject: dict[Publisher, dict[str, list[Record]]] = {
-        p: history.records_by_subject([e for level in sorted((ROOT / "feeds" / state / p).glob("*/"))
-                                     for e in folder.read(level)]) for p in publishers}
-    feeds: dict[str, Feeds] = {p["ocdid"]: {pub: by_subject[pub].get(p["ocdid"], []) for pub in publishers}
-                               for p in places}
-    across = statewide(feeds)
+    by_publisher = {folder.name: read(folder) for folder in sorted((feeds / state).glob("*/"))}
+    files: dict[Ocdid, Files] = {o: {pub: found.get(o, []) for pub, found in by_publisher.items()}
+                                 for o in ocdid_by_geoid.values()}
+    cached = jurisdictional.load(ocdid_by_geoid)
+    unfetched = {"jurisdictional": jurisdictional.unfetched(cached)}
+    across = statewide(files, unfetched)
+    comparisons = [compare_place(p, files[p["ocdid"]], across) for p in places]
     _, place_rows = civicpatch.load()
     links = render.Links(website_by_ocdid=civicpatch.websites(place_rows, set(ocdid_by_geoid.values())),
-                         jurisdictional_page_by_ocdid=jurisdictional.place_pages(jurisdictional.load(ocdid_by_geoid)))
+                         jurisdictional_page_by_ocdid=jurisdictional.place_pages(cached))
+    shown = {pub: [r for o in files for r in files[o][pub]] for pub in by_publisher}
+    overviews = {pub: overview(rosters, comparisons, pub, unfetched.get(pub)) for pub, rosters in shown.items()}
+    saved = feeds / state / PROBLEMS
+    found = problems(json.loads(saved.read_text()), by_publisher, places) if saved.exists() else None
+    credited = {pub: whose for pub, whose in about.read().items() if pub in by_publisher}
     static = ROOT / "static"
-    credits = {p: found for p in publishers
-               if (found := next(filter(None, map(folder.credited, sorted((ROOT / "feeds" / state / p).glob("*/")))),
-                                 None))}
-    saved = ROOT / "feeds" / state / PROBLEMS
-    left_out = problems(json.loads(saved.read_text()), places) if saved.exists() else None
-    html = render.page([compare_place(p, feeds[p["ocdid"]], across) for p in places], across.fields, links,
-                       credits, left_out, (static / "style.css").read_text(), (static / "page.js").read_text())
+    html = render.page(comparisons, overviews, links, credited, found, (static / "style.css").read_text(),
+                       (static / "page.js").read_text())
     out = ROOT / "page" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html)

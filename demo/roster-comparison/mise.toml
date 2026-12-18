@@ -5,14 +5,18 @@ uv = "0.11"
 run = "uv run python -m publishers.jurisdictional"
 description = "Fetch jurisdictional.org's council positions for sample.tsv into inputs/ (cached: a rerun spends no reads)"
 
+[tasks.fetch-state]
+run = "uv run python -m publishers.jurisdictional ${STATE:-ca}"
+description = "Fetch jurisdictional.org's council positions for every city of a state (STATE, default ca) into inputs/"
+
 [tasks.feeds]
 run = "uv run python -m publishers.publish \"$CREYTON_WORKBOOK\""
-description = "Run the three publishers: each one's source -> update.v1 CloudEvents in feeds/<publisher>/ (CREYTON_WORKBOOK = the .xlsx path)"
+description = "Run the three publishers: each one's source -> its file of civic_schemas rosters, feeds/<state>/<publisher>/<level>.jsonl (CREYTON_WORKBOOK = the .xlsx path)"
 
 [tasks.build]
 depends = ["feeds"]
 run = "uv run python build.py ${STATE:-ca}"
-description = "Write page/index.html for one state (STATE, default ca), comparing what its three feeds carry"
+description = "Write page/index.html for one state (STATE, default ca), comparing what the three files carry"
 
 [tasks.serve]
 depends = ["build"]

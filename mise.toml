@@ -29,6 +29,10 @@ description = "Rebuild demo/site without serving it"
 run = "mise -C demo/roster-comparison run fetch"
 description = "Roster comparison: cache jurisdictional.org's council positions for the sample (spends free API reads; cached)"
 
+[tasks.fetch-state]
+run = "mise -C demo/roster-comparison run fetch-state"
+description = "Roster comparison: the same for every city of a state (STATE, default ca); thousands of reads, so a key is needed"
+
 [tasks.feeds]
 run = "mise -C demo/roster-comparison run feeds"
 description = "Roster comparison: make each publisher's update.v1 feed (CREYTON_WORKBOOK = the .xlsx path; asks for contacts once)"

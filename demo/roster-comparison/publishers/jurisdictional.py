@@ -10,24 +10,32 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
+from http.client import HTTPException
 from pathlib import Path
 from typing import cast
 
-from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
 from civic_schemas.person import Person
 from civic_schemas.post import Post
+from civic_schemas.shared.dates import fuzzy_precedes
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.image import Image
 
+from model import Unfetched
 from places import ROOT, sample
+from publishers.membership import Membership
 from publishers.rosters import (
-    Problems,
+    BadRow,
+    Dates,
     Roster,
     RostersByJurisdiction,
-    as_written,
+    date_text,
+    dates,
     email_detail,
     full_date,
     identifiers,
@@ -44,8 +52,11 @@ from publishers.rosters import (
 
 API = "https://jurisdictional.org/api/v1"
 SITE = "https://jurisdictional.org"
+PER_PAGE = 500
+NO_OCD_ID = frozenset({"0649582"})  # Constraint: Mountain House has a council but no OCD id in their list
 MIN_LEFT = 10  # stop fetching with this many free reads still in hand
 CACHE = ROOT / "inputs" / "jurisdictional"
+STOP_ON = (401, 403, 429)  # Constraint: a refused key or a spent limit fails every later read too
 TOKEN = "JURISDICTIONAL_TOKEN"  # the environment variable holding an API key; sent as a Bearer token, never saved
 
 Json = dict[str, object]
@@ -58,6 +69,7 @@ class Cached:
     bodies: list[Json] = field(default_factory=list[Json])
     positions: list[Json] = field(default_factory=list[Json])
     people: dict[str, Json] = field(default_factory=dict[str, Json])  # person id -> its record
+    whole: bool = True
 
 
 class OutOfReads(Exception):
@@ -67,7 +79,7 @@ class OutOfReads(Exception):
 def data(doc: object) -> list[Json]:
     """The rows of a response, whether it's {"data": [...]}, {"data": {...}} or a bare list."""
     wrapped = obj(doc)
-    body: object = wrapped.get("data") or wrapped if wrapped else doc
+    body: object = wrapped.get("data", wrapped) if wrapped else doc
     items: list[object] = list(cast(list[object], body)) if isinstance(body, list) else [body]
     return [d for d in map(obj, items) if d]
 
@@ -78,6 +90,15 @@ def obj(value: object) -> Json:
 
 def text(value: object) -> str:
     return "" if value is None else str(value).strip()
+
+
+def is_city(row: Json) -> bool:
+    geoid = text(row.get("geoid"))
+    return geoid.isdigit() and bool(row.get("ocd_id") or row.get("governed_by_id") or geoid in NO_OCD_ID)
+
+
+def governing_id(place: Json) -> str:
+    return text(place.get("governed_by_id")) or text(place.get("id"))
 
 
 def councils(bodies: list[Json]) -> list[Json]:
@@ -96,7 +117,9 @@ def _get(url: str, path: Path) -> object:
         left = int(resp.headers.get("x-ratelimit-remaining", "0"))
         body = resp.read()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(body)
+    part = path.with_suffix(".part")
+    part.write_bytes(body)
+    part.replace(path)
     print(f"  read {url}  ({left} left)", file=sys.stderr)
     if left < MIN_LEFT:
         raise OutOfReads(left)
@@ -109,22 +132,70 @@ def holders(positions: list[Json]) -> list[str]:
     return [i for p in positions if (i := text(obj(obj(p.get("current_tenure")).get("person")).get("id")))]
 
 
-def fetch(geoid: str, cache: Path = CACHE) -> None:
-    """About 3 reads for a new place (its id, its bodies, its council's seats), then one per seat holder; none once
-    cached."""
+def fetch_seats(geoid: str, cache: Path = CACHE) -> list[str]:
     folder = cache / geoid
     place = data(_get(f"{API}/jurisdictions?jid=place:{geoid}", folder / "jid.json"))
     if not place:
-        return
-    bodies = data(_get(f"{API}/jurisdictions/{place[0]['id']}/bodies", folder / "bodies.json"))
-    for body in councils(bodies):
-        positions = data(_get(f"{API}/bodies/{body['id']}/positions", folder / f"positions-{body['id']}.json"))
-        for person in holders(positions):
-            _get(f"{API}/people/{person}", folder / f"people-{person}.json")
+        return []
+    bodies = data(_get(f"{API}/jurisdictions/{governing_id(place[0])}/bodies", folder / "bodies.json"))
+    return [person for body in councils(bodies) for person in holders(
+        data(_get(f"{API}/bodies/{body['id']}/positions", folder / f"positions-{body['id']}.json")))]
+
+
+def fetch_person(geoid: str, person: str, cache: Path = CACHE) -> None:
+    _get(f"{API}/people/{person}", cache / geoid / f"people-{person}.json")
+
+
+def fetch(geoid: str, cache: Path = CACHE) -> None:
+    for person in fetch_seats(geoid, cache):
+        fetch_person(geoid, person, cache)
+
+
+def fetch_places(state: str, cache: Path = CACHE) -> list[str]:
+    rows: list[Json] = []
+    page = 1
+    while True:
+        found = data(_get(f"{API}/jurisdictions?state={state.upper()}&level=place&per_page={PER_PAGE}&page={page}",
+                          cache / f"places-{state}-{page}.json"))
+        rows += found
+        if len(found) < PER_PAGE:
+            break
+        page += 1
+    cities = {text(row.get("geoid")): row for row in rows if is_city(row)}
+    for geoid, row in cities.items():
+        path = cache / geoid / "jid.json"
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"data": [row]}))
+    return list(cities)
+
+
+def attempt[T](what: str, read_it: Callable[[], T], failed: list[str]) -> T | None:
+    try:
+        return read_it()
+    except urllib.error.HTTPError as e:
+        if e.code in STOP_ON:
+            raise
+        failed.append(f"{what}: HTTP {e.code}")
+        return None
+
+
+def fetch_state(state: str, cache: Path = CACHE) -> list[str]:
+    failed: list[str] = []
+    people = [(geoid, person) for geoid in fetch_places(state, cache)
+              for person in attempt(geoid, partial(fetch_seats, geoid, cache), failed) or []]
+    for geoid, person in people:
+        attempt(f"{geoid} person {person}", partial(fetch_person, geoid, person, cache), failed)
+    return failed
 
 
 def read(path: Path) -> list[Json]:
     return data(json.loads(path.read_text())) if path.exists() else []
+
+
+def _whole(folder: Path, bodies: list[Json]) -> bool:
+    return (folder / "bodies.json").exists() and all(
+        (folder / f"positions-{body['id']}.json").exists() for body in councils(bodies))
 
 
 def load(ocdid_by_geoid: dict[str, str], cache: Path = CACHE) -> dict[str, Cached]:
@@ -135,6 +206,7 @@ def load(ocdid_by_geoid: dict[str, str], cache: Path = CACHE) -> dict[str, Cache
             continue
         out[ocdid] = Cached(place=read(folder / "jid.json"), bodies=read(folder / "bodies.json"),
                             positions=[p for path in sorted(folder.glob("positions-*.json")) for p in read(path)],
+                            whole=_whole(folder, read(folder / "bodies.json")),
                             people={text(p.get("id")): p for path in folder.glob("people-*.json") for p in read(path)})
     return out
 
@@ -193,23 +265,31 @@ def post(position: Json) -> Post:
     return Post(label=text(position.get("label")), identifiers=own_ids("position", position))
 
 
-def membership(position: Json, organization: Organization) -> Membership:
+def tenure_dates(tenure: Json, today: str) -> Dates:
+    # Constraint: their end_date is "the recorded departure, else the scheduled term end", with no word on which.
+    start, end = text(tenure.get("start_date")), text(tenure.get("end_date"))
+    when = date_text(end)
+    return dates(start, left=end) if when and fuzzy_precedes(when, today) else dates(start, term_end=end)
+
+
+def membership(position: Json, organization: Organization, today: str) -> Membership:
     tenure, label, source = tenure_of(position), text(position.get("label")), source_url(position)
-    start_date, url = text(tenure.get("start_date")), web_url(source)
+    when, url = tenure_dates(tenure, today), web_url(source)
     return Membership(
         person_id=person_id("jurisdictional", text(holder_of(position).get("id"))),
         organization_id=organization.id,
         post_id=post_id(organization, label),
         label=label,
-        valid_from=full_date(start_date),
+        partial_valid_from=when.start,
+        partial_valid_to=when.left,
+        partial_term_end_date=when.term_end,
         accurate_asof=full_date(text(tenure.get("verified_on"))),
         identifiers=own_ids("tenure", tenure),
         sourcing=sourcing("jurisdictional", "label", pages(url)),
-        reviews=refused("sourcing", source, url),
-        metadata=as_written(start_date=start_date, end_date=text(tenure.get("end_date"))))
+        reviews=when.reviews + refused("sourcing", source, url))
 
 
-def roster(ocdid: str, positions: list[Json], cached: Cached) -> Roster:
+def roster(ocdid: str, positions: list[Json], cached: Cached, today: str) -> Roster:
     held, named_body = list(filter(tenure_of, positions)), obj(positions[0].get("body"))
     body = next((b for b in cached.bodies if b.get("id") == named_body.get("id")), Json())
     website, phone = text(body.get("website_url")), phone_detail(text(body.get("phone")))
@@ -223,8 +303,9 @@ def roster(ocdid: str, positions: list[Json], cached: Cached) -> Roster:
         identifiers=own_ids("body", named_body),
         reviews=refused("url", website, url))
     holders = {text(h.get("id")): h for h in map(holder_of, held)}
-    return Roster(organization, tuple(person(h, cached.people.get(i, {})) for i, h in holders.items()),
-                  tuple(membership(p, organization) for p in held))
+    return Roster(organization=organization,
+                  people=tuple(person(h, cached.people.get(i, {})) for i, h in holders.items()),
+                  memberships=tuple(membership(p, organization, today) for p in held))
 
 
 def position_problem(position: Json) -> str:
@@ -239,27 +320,39 @@ def position_problem(position: Json) -> str:
 
 
 def listed(cached: Cached) -> list[Json]:
-    # Constraint: an empty response reads as one row with no id ({"data": [], "count": 0}).
     return [p for p in cached.positions if text(p.get("id"))]
 
 
-def bad_rows(cache: dict[str, Cached]) -> Problems:
-    found = {ocdid: [f"position {text(p.get('id'))}: {why}" for p in listed(cached) if (why := position_problem(p))]
-             for ocdid, cached in cache.items()}
-    return {ocdid: lines for ocdid, lines in found.items() if lines}
+def bad_rows(cache: dict[str, Cached]) -> list[BadRow]:
+    def bad(ocdid: str, position: Json, why: str) -> BadRow:
+        body = obj(position.get("body"))
+        return BadRow(ocdid, f"position {text(position.get('id'))}: {why}", text(body.get("id")), text(body.get("name")))
+
+    return [bad(ocdid, p, why) for ocdid, cached in cache.items() for p in listed(cached) if (why := position_problem(p))]
 
 
-def rosters(cache: dict[str, Cached]) -> RostersByJurisdiction:
+def answered(cache: dict[str, Cached]) -> frozenset[str]:
+    return frozenset(ocdid for ocdid, cached in cache.items() if cached.place and cached.whole)
+
+
+def rosters(cache: dict[str, Cached], today: str) -> RostersByJurisdiction:
     out: RostersByJurisdiction = {}
     for ocdid, cached in cache.items():
         by_body: dict[str, list[Json]] = {}
         for position in listed(cached):
             if not position_problem(position):
                 by_body.setdefault(text(obj(position.get("body")).get("id")), []).append(position)
-        found = [roster(ocdid, mine, cached) for mine in by_body.values() if any(map(tenure_of, mine))]
+        found = [roster(ocdid, mine, cached, today) for mine in by_body.values() if any(map(tenure_of, mine))]
         if found:
             out[ocdid] = found
     return out
+
+
+def unfetched(cache: dict[str, Cached]) -> Unfetched:
+    """Contract: who we never asked for what only a person's own record has: not the same as their having none."""
+    return Unfetched(frozenset({"email", "link", "image"}), frozenset(
+        person_id("jurisdictional", holder) for cached in cache.values() for holder in holders(cached.positions)
+        if holder not in cached.people))
 
 
 def place_pages(cache: dict[str, Cached]) -> dict[str, str]:
@@ -267,9 +360,20 @@ def place_pages(cache: dict[str, Cached]) -> dict[str, str]:
     return {ocdid: text(c.place[0].get("page_url")) for ocdid, c in cache.items() if c.place}
 
 
-if __name__ == "__main__":
+def main(args: list[str]) -> str:
+    failed: list[str] = []
     try:
-        for place in sample():
-            fetch(place["geoid"])
+        if args:
+            failed = fetch_state(args[0].lower())
+        else:
+            for place in sample():
+                attempt(place["geoid"], partial(fetch, place["geoid"]), failed)
     except OutOfReads as e:
-        sys.exit(f"stopped: {e} reads left")
+        return f"stopped: {e} reads left; run it again once the limit resets"
+    except (OSError, HTTPException) as e:
+        return f"stopped: {e}; run it again to continue"
+    return "\n".join(["failed; run it again to retry:", *failed]) if failed else ""
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]) or None)

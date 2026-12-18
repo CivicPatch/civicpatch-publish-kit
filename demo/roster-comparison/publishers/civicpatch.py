@@ -2,24 +2,24 @@ from datetime import UTC, datetime
 from typing import cast
 
 import duckdb
-from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
 from civic_schemas.person import OtherName, Person
 from civic_schemas.post import Post, PostClassificationEnum
 from civic_schemas.shared.image import Image
 
 from places import ROOT
+from publishers.membership import Membership
 from publishers.rosters import (
-    Problems,
+    BadRow,
     Roster,
     RostersByJurisdiction,
-    as_written,
+    dates,
     division_conflicts,
     division_of_place,
     email_detail,
-    full_date,
     identifiers,
     links,
+    metadata,
     one_per_label,
     pages,
     person_id,
@@ -106,6 +106,8 @@ def post(ocdid: str, row: Row) -> Post:
 
 
 def membership(row: Row, organization: Organization) -> Membership:
+    # Constraint: a membership here is one civicpatch hasn't closed, so even an end_date already past is a term's end.
+    when = dates(text(row["start_date"]), term_end=text(row["end_date"]))
     sources = {url: web_url(url) for url in texts(row["source_urls"])}
     return Membership(
         person_id=person_id("civicpatch", text(row["person_id"])),
@@ -113,11 +115,11 @@ def membership(row: Row, organization: Organization) -> Membership:
         post_id=post_id(organization, post_label(row)),
         role=text(row["role"]) or None,
         label=text(row["label"]) or None,
-        valid_from=full_date(text(row["start_date"])),
+        partial_valid_from=when.start,
+        partial_term_end_date=when.term_end,
         sourcing=sourcing("civicpatch", "label", pages(*sources.values())),
-        reviews=[r for url, kept in sources.items() for r in refused("sourcing", url, kept)],
-        metadata=as_written(start_date=text(row["start_date"]), end_date=text(row["end_date"]),
-                            labels=texts(row["source_labels"])))
+        reviews=[*when.reviews, *(r for url, kept in sources.items() for r in refused("sourcing", url, kept))],
+        metadata=metadata(labels=texts(row["source_labels"])))
 
 
 def roster(ocdid: str, rows: list[Row]) -> Roster:
@@ -132,8 +134,8 @@ def roster(ocdid: str, rows: list[Row]) -> Roster:
         identifiers=identifiers("civicpatch", "organization", text(rows[0]["organization_id"])),
         reviews=[*(r for found in outside.values() for r in found), *division_conflicts(posts)])
     holders = {text(r["person_id"]): r for r in rows}
-    return Roster(organization, tuple(person(r) for r in holders.values()),
-                  tuple(membership(r, organization) for r in rows))
+    return Roster(organization=organization, people=tuple(person(r) for r in holders.values()),
+                  memberships=tuple(membership(r, organization) for r in rows))
 
 
 def row_problem(row: Row) -> str:
@@ -141,13 +143,16 @@ def row_problem(row: Row) -> str:
     return f"no {', '.join(missing)}" if missing else ""
 
 
-def bad_rows(memberships: list[Row], ocdids: set[str]) -> Problems:
-    out: Problems = {}
-    for row in memberships:
-        if text(row["subject"]) in ocdids and (why := row_problem(row)):
-            who = text(row["name"]) or text(row["person_id"]) or text(row["label"]) or "a row"
-            out.setdefault(text(row["subject"]), []).append(f"{who}: {why}")
-    return out
+def bad_rows(memberships: list[Row], ocdids: set[str]) -> list[BadRow]:
+    def who(row: Row) -> str:
+        return text(row["name"]) or text(row["person_id"]) or text(row["label"]) or "a row"
+
+    return [BadRow(text(row["subject"]), f"{who(row)}: {why}", text(row["organization_id"]), text(row["organization_name"]))
+            for row in memberships if text(row["subject"]) in ocdids and (why := row_problem(row))]
+
+
+def answered(places: list[Row], ocdids: set[str]) -> frozenset[str]:
+    return frozenset(text(p["ocdid"]) for p in places) & ocdids
 
 
 def rosters(memberships: list[Row], ocdids: set[str]) -> RostersByJurisdiction:
